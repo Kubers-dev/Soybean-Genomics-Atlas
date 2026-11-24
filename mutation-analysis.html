@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutation Analysis | Soybean Genomics Atlas</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;margin:0;background:#f5f7fa;color:#222}
+.atlas-header{background:#1a1a2e;color:#fff;padding:14px 24px;display:flex;
+  justify-content:space-between;align-items:center}
+.atlas-header h1{margin:0;font-size:1.3em}
+.atlas-header p{margin:2px 0 0;font-size:.85em;opacity:.8}
+.back-link{color:#90caf9;text-decoration:none;font-size:.9em}
+.container{max-width:1300px;margin:auto;padding:28px 20px 60px}
+.card{background:#fff;border:1px solid #dfe3e8;border-radius:12px;
+  padding:22px;margin:18px 0;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.card h2{margin-top:0;color:#1a1a2e;font-size:1.15em}
+.workflow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  margin:12px 0;font-size:.88em}
+.workflow span{padding:5px 12px;background:#e8f4fd;border-radius:20px;
+  color:#1769aa;font-weight:600}
+.workflow span.arrow{background:none;color:#999;padding:0}
+label{display:block;font-weight:600;margin:12px 0 5px;font-size:.92em}
+input[type=file],input[type=text],input[type=number],select{
+  width:100%;padding:9px 12px;border:1px solid #ccc;border-radius:7px;
+  font-size:.92em;background:#fff}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-grid .full{grid-column:1/-1}
+small{color:#666;font-size:.82em;margin-top:3px;display:block}
+.btn-row{display:flex;gap:12px;margin-top:18px;flex-wrap:wrap}
+.btn-primary{background:#1769aa;color:#fff;border:0;padding:11px 24px;
+  border-radius:7px;font-weight:700;cursor:pointer;font-size:.95em}
+.btn-primary:hover{opacity:.9}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{background:#f0f4f8;color:#333;border:1px solid #ccc;
+  padding:11px 20px;border-radius:7px;font-weight:600;cursor:pointer}
+.status{padding:13px 16px;border-radius:8px;background:#eef1f4;
+  margin-top:14px;font-size:.92em;white-space:pre-wrap}
+.status.error{background:#ffe8e8;color:#9b111e}
+.status.success{background:#e8f7ed;color:#176b35}
+.hidden{display:none}
+/* Summary boxes */
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sbox{background:#f7f9fb;border:1px solid #e1e5e9;border-radius:9px;padding:14px;text-align:center}
+.sbox-label{font-size:.78em;color:#666;text-transform:uppercase;letter-spacing:.5px}
+.sbox-val{font-size:1.4em;font-weight:700;margin-top:4px;color:#1a1a2e}
+/* Gene badges */
+.gene-badge{display:inline-block;padding:3px 10px;border-radius:4px;
+  background:#e8f4fd;color:#1769aa;font-size:.82em;margin:2px;font-family:monospace}
+/* Consequence badges */
+.cons{display:inline-block;padding:2px 8px;border-radius:4px;
+  font-size:.8em;font-weight:600;color:#fff}
+.cons.stop_gained{background:#b71c1c}
+.cons.start_lost{background:#e65100}
+.cons.stop_lost{background:#e65100}
+.cons.missense{background:#f57f17;color:#333}
+.cons.synonymous{background:#2e7d32}
+.cons.non-coding{background:#90a4ae;color:#333}
+.cons.complex_variant{background:#6a1b9a}
+/* Variant table */
+.table-wrap{overflow-x:auto;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:.88em}
+th{background:#f0f4f8;padding:10px 12px;text-align:left;
+  border-bottom:2px solid #dfe3e8;white-space:nowrap;font-size:.85em}
+td{padding:8px 12px;border-bottom:1px solid #f0f2f5;vertical-align:top}
+tr:hover td{background:#fafbfc}
+/* Heatmap */
+.heatmap-wrap{overflow-x:auto;margin-top:14px}
+.heatmap-table th{font-size:.72em;padding:4px 6px;writing-mode:vertical-rl;
+  transform:rotate(180deg);min-width:28px;max-width:28px}
+.heatmap-table td{padding:3px;text-align:center}
+.hm-cell{width:24px;height:24px;border-radius:3px;display:inline-block;
+  font-size:.65em;line-height:24px;color:#fff;font-weight:700}
+/* Special accessions */
+.special-acc{background:#fff8e1;border:1px solid #ffd54f;border-radius:8px;
+  padding:12px 16px;margin:8px 0}
+.special-acc-name{font-weight:700;font-size:1em;color:#1a1a2e}
+.mut-chip{display:inline-block;padding:2px 8px;border-radius:4px;
+  font-size:.78em;margin:2px;font-family:monospace}
+/* Download buttons */
+.dl-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;
+  background:#e8f4fd;border:1px solid #1769aa;border-radius:6px;
+  color:#1769aa;text-decoration:none;font-size:.85em;font-weight:600;
+  cursor:pointer;margin:4px}
+.dl-btn:hover{background:#1769aa;color:#fff}
+</style>
+</head>
+<body>
+
+<header class="atlas-header">
+  <div>
+    <h1>🧬 Soybean Genomics Atlas</h1>
+    <p>Tennessee State University</p>
+  </div>
+  <a class="back-link" href="index.html">← Atlas Home</a>
+</header>
+
+<div class="container">
+
+<div class="card">
+  <h2>Mutation Analysis</h2>
+  <p style="color:#555;margin:0 0 10px">
+    Upload any HapMap genotype file (GBS, SoySNP50K, SoySNP150K) and define
+    a genomic region to identify sequence variants across accessions, evaluate
+    protein-level consequences, and discover accessions with unique mutations.
+  </p>
+  <div class="workflow">
+    <span>HapMap Genotype</span><span class="arrow">→</span>
+    <span>Define Region</span><span class="arrow">→</span>
+    <span>Variants</span><span class="arrow">→</span>
+    <span>Accession Heatmap</span><span class="arrow">→</span>
+    <span>Protein Effects</span><span class="arrow">→</span>
+    <span>Special Accessions</span>
+  </div>
+</div>
+
+<!-- Section 1: Input -->
+<div class="card">
+  <h2>1. Input Genotype Data</h2>
+  <div class="form-grid">
+    <div class="full">
+      <label for="hmpFile">Genotype file (HapMap format)</label>
+      <input type="file" id="hmpFile" accept=".hmp.txt,.hmp,.txt,.gz">
+      <small>Supported: HapMap (.hmp.txt) — same file used for GWAS analysis</small>
+      <div style="margin-top:8px">
+        <a href="example_genotype.hmp.txt" download class="dl-btn">
+          ⬇ Example Genotype File
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 2: Region -->
+<div class="card">
+  <h2>2. Define Genomic Region</h2>
+  <p style="color:#555;font-size:.9em;margin:0 0 14px">
+    Enter the chromosome and coordinates of your candidate gene or GWAS hit region.
+    Use the same chromosome format as your HapMap file (e.g. <code>GLYMA.WM82.GNM4.GM15</code>).
+  </p>
+  <div class="form-grid">
+    <div>
+      <label for="chrom">Chromosome</label>
+      <input type="text" id="chrom"
+             placeholder="e.g. GLYMA.WM82.GNM4.GM15">
+      <small>Use chromosome name exactly as in your HapMap file</small>
+    </div>
+    <div>
+      <label for="geneId">Gene ID (optional, for display)</label>
+      <input type="text" id="geneId"
+             placeholder="e.g. Glyma.15G258200">
+    </div>
+    <div>
+      <label for="startPos">Start position (bp)</label>
+      <input type="number" id="startPos" min="1" placeholder="e.g. 52440000">
+    </div>
+    <div>
+      <label for="endPos">End position (bp)</label>
+      <input type="number" id="endPos" min="1" placeholder="e.g. 52460000">
+    </div>
+    <div>
+      <label for="flanking">Flanking region (bp)</label>
+      <input type="number" id="flanking" min="0" value="0">
+      <small>Extend region by this many bp on each side</small>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-primary" id="analyzeBtn" type="button">
+      🔍 Analyze Mutations
+    </button>
+    <button class="btn-secondary" id="clearBtn" type="button">Clear</button>
+  </div>
+  <div id="status" class="status hidden"></div>
+</div>
+
+<!-- Section 3: Summary -->
+<div class="card hidden" id="summaryCard">
+  <h2>3. Analysis Summary</h2>
+  <div class="summary-grid" id="summaryGrid"></div>
+  <div style="margin-top:14px" id="geneInfo"></div>
+</div>
+
+<!-- Section 4: Variant Table -->
+<div class="card hidden" id="variantCard">
+  <h2>4. Variants in Region</h2>
+  <p style="color:#555;font-size:.88em;margin:0 0 10px">
+    Variants sorted by consequence severity. Click a row to highlight accessions.
+  </p>
+  <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap"
+       id="consFilter"></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>SNP ID</th><th>Position</th><th>REF</th><th>ALT</th>
+        <th>Consequence</th><th>Gene</th><th>Protein Change</th>
+        <th>AA Position</th><th>Allele Freq</th><th>Carriers</th><th>Rarity</th>
+      </tr></thead>
+      <tbody id="variantBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Section 5: Accession Heatmap -->
+<div class="card hidden" id="heatmapCard">
+  <h2>5. Accession × Variant Heatmap</h2>
+  <p style="color:#555;font-size:.88em;margin:0 0 10px">
+    Each cell shows the genotype of an accession at each variant position,
+    colored by consequence severity.
+  </p>
+  <div class="heatmap-wrap" id="heatmapWrap"></div>
+</div>
+
+<!-- Section 6: Special Accessions -->
+<div class="card hidden" id="specialCard">
+  <h2>6. Special Accessions</h2>
+  <p style="color:#555;font-size:.88em;margin:0 0 14px">
+    Accessions ranked by mutation impact score. High-scoring accessions carry
+    more severe or unique mutations and may represent functionally distinct
+    germplasm.
+  </p>
+  <div id="specialList"></div>
+</div>
+
+<!-- Section 7: Protein Effects -->
+<div class="card hidden" id="proteinCard">
+  <h2>7. Protein-Level Consequences</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>SNP ID</th><th>Position</th><th>Gene</th><th>Transcript</th>
+        <th>Consequence</th><th>REF Codon</th><th>ALT Codon</th>
+        <th>Protein Change</th><th>AA Position</th><th>Carriers</th>
+      </tr></thead>
+      <tbody id="proteinBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Section 8: Downloads -->
+<div class="card hidden" id="downloadCard">
+  <h2>8. Download Results</h2>
+  <div id="downloadBtns"></div>
+</div>
+
+</div><!-- /container -->
+<script src="js/mutation-analysis.js"></script>
+</body>
+</html>

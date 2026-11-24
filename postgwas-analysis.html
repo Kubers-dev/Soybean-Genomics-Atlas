@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-GWAS Analysis | Soybean Genomics Atlas</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f5f7fa;color:#222}
+.header{background:#1a1a2e;color:#fff;padding:14px 24px;
+  display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:1.3em}
+.header p{font-size:.82em;opacity:.8;margin-top:2px}
+.back{color:#90caf9;text-decoration:none;font-size:.9em}
+.wrap{max-width:1300px;margin:auto;padding:24px 20px 60px}
+.card{background:#fff;border:1px solid #dfe3e8;border-radius:12px;
+  padding:22px;margin:16px 0;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.card h2{color:#1a1a2e;font-size:1.1em;margin-bottom:14px}
+.workflow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;font-size:.85em}
+.wf-step{padding:5px 12px;background:#e8f4fd;border-radius:20px;
+  color:#1769aa;font-weight:600}
+.wf-arr{color:#aaa;align-self:center}
+label{display:block;font-weight:600;font-size:.9em;margin:10px 0 4px}
+input[type=file],input[type=text]{width:100%;padding:9px 12px;
+  border:1px solid #ccc;border-radius:7px;font-size:.9em}
+small{color:#666;font-size:.8em;display:block;margin-top:3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.full{grid-column:1/-1}
+.btn{padding:11px 24px;border:0;border-radius:7px;font-weight:700;
+  cursor:pointer;font-size:.95em}
+.btn-primary{background:#1769aa;color:#fff}
+.btn-primary:hover{opacity:.9}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{background:#f0f4f8;color:#333;border:1px solid #ccc}
+.status{padding:12px 16px;border-radius:8px;font-size:.9em;
+  margin-top:14px;white-space:pre-wrap}
+.status.info{background:#eef1f4}
+.status.ok{background:#e8f7ed;color:#176b35}
+.status.err{background:#ffe8e8;color:#9b111e}
+.hidden{display:none}
+/* Summary boxes */
+.sboxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:4px}
+.sbox{background:#f7f9fb;border:1px solid #e1e5e9;border-radius:9px;
+  padding:12px;text-align:center}
+.sbox-label{font-size:.75em;color:#666;text-transform:uppercase;letter-spacing:.4px}
+.sbox-val{font-size:1.5em;font-weight:700;color:#1a1a2e;margin-top:3px}
+/* Group badges */
+.grp-ref{background:#1769aa;color:#fff;padding:2px 8px;border-radius:4px;font-size:.82em}
+.grp-het{background:#f57f17;color:#fff;padding:2px 8px;border-radius:4px;font-size:.82em}
+.grp-alt{background:#b71c1c;color:#fff;padding:2px 8px;border-radius:4px;font-size:.82em}
+/* Tables */
+.table-wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:.87em}
+th{background:#f0f4f8;padding:9px 12px;text-align:left;
+  border-bottom:2px solid #dfe3e8;white-space:nowrap;font-size:.83em}
+td{padding:7px 12px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
+tr:hover td{background:#fafbfc}
+/* Box plots */
+.boxplot-row{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px}
+.boxplot-panel{flex:1;min-width:200px;background:#f9fafb;
+  border:1px solid #e1e5e9;border-radius:8px;padding:14px}
+.boxplot-title{font-size:.88em;font-weight:700;color:#1a1a2e;margin-bottom:8px}
+canvas{width:100%!important}
+/* Divergent */
+.div-card{background:#fff8e1;border:1px solid #ffd54f;border-radius:8px;
+  padding:12px 16px;margin:6px 0}
+.div-name{font-weight:700;font-size:.95em}
+.div-badge-ref{background:#1769aa;color:#fff;padding:2px 7px;
+  border-radius:4px;font-size:.78em}
+.div-badge-alt{background:#b71c1c;color:#fff;padding:2px 7px;
+  border-radius:4px;font-size:.78em}
+/* Haplotype */
+.hap-row{display:flex;align-items:center;gap:10px;margin:5px 0;
+  font-size:.88em}
+.hap-str{font-family:monospace;background:#f0f4f8;padding:3px 8px;
+  border-radius:4px;font-size:.95em;letter-spacing:2px}
+/* Tabs */
+.tabs{display:flex;gap:4px;margin-bottom:16px;flex-wrap:wrap}
+.tab{padding:7px 16px;border:1px solid #dfe3e8;border-radius:7px;
+  background:#f5f7fa;cursor:pointer;font-size:.88em;font-weight:600}
+.tab.active{background:#1769aa;color:#fff;border-color:#1769aa}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+/* Download btn */
+.dl-btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;
+  background:#e8f4fd;border:1px solid #1769aa;border-radius:6px;
+  color:#1769aa;font-size:.84em;font-weight:600;cursor:pointer;margin:3px}
+.dl-btn:hover{background:#1769aa;color:#fff}
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <h1>🧬 Soybean Genomics Atlas</h1>
+    <p>Tennessee State University</p>
+  </div>
+  <a class="back" href="index.html">← Atlas Home</a>
+</div>
+
+<div class="wrap">
+
+<div class="card">
+  <h2>Post-GWAS Allele–Phenotype Analysis</h2>
+  <p style="color:#555;font-size:.9em;margin-bottom:10px">
+    Split accessions by allele at a lead GWAS SNP, compare phenotype
+    distributions between groups, identify divergent accessions, and
+    discover haplotype–phenotype associations. Follows the standard
+    approach of Huang et al. 2010 and Zhao et al. 2011.
+  </p>
+  <div class="workflow">
+    <span class="wf-step">Lead SNP</span><span class="wf-arr">→</span>
+    <span class="wf-step">REF vs ALT groups</span><span class="wf-arr">→</span>
+    <span class="wf-step">Phenotype comparison</span><span class="wf-arr">→</span>
+    <span class="wf-step">Haplotype analysis</span><span class="wf-arr">→</span>
+    <span class="wf-step">Divergent accessions</span>
+  </div>
+</div>
+
+<!-- Input -->
+<div class="card">
+  <h2>1. Input Data</h2>
+  <div class="grid2">
+    <div class="full">
+      <label>Genotype file (HapMap format)</label>
+      <input type="file" id="hmpFile" accept=".hmp.txt,.hmp,.txt,.gz">
+      <small>Same file used for GWAS analysis (.hmp.txt)</small>
+      <div style="margin-top:8px">
+        <a href="example_genotype.hmp.txt" download class="dl-btn">⬇ Example Genotype</a>
+      </div>
+    </div>
+    <div class="full">
+      <label>Phenotype file (.xlsx)</label>
+      <input type="file" id="pheFile" accept=".xlsx,.xls,.csv">
+      <small>First column = accession/taxa names, remaining columns = numeric traits</small>
+      <div style="margin-top:8px">
+        <a href="example_phenotype.xlsx" download class="dl-btn">⬇ Generic Example</a>
+        <a href="postgwas_phenotype.xlsx" download class="dl-btn"
+           style="background:#e8f7ed;border-color:#2e7d32;color:#2e7d32">
+          ⬇ SALK Post-GWAS Example (5 traits, 187 acc)
+        </a>
+      </div>
+    </div>
+    <div>
+      <label>Lead SNP ID</label>
+      <input type="text" id="leadSnp" placeholder="e.g. ss715622645 or ss715622645,ss715622643">
+      <small>One lead SNP for allele grouping. For multiple SNPs, separate with commas — each will be analyzed independently.</small>
+    </div>
+    <div>
+      <label>Region SNPs (optional, comma-separated)</label>
+      <input type="text" id="regionSnps"
+             placeholder="e.g. ss715622643,ss715622645,ss715622646">
+      <small>SNPs in LD block for haplotype analysis. Leave blank to use lead SNP only.</small>
+    </div>
+  </div>
+  <div style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap">
+    <button class="btn btn-primary" id="analyzeBtn" type="button">
+      🔍 Run Post-GWAS Analysis
+    </button>
+    <button class="btn btn-secondary" id="clearBtn" type="button">Clear</button>
+  </div>
+  <div id="status" class="status hidden"></div>
+</div>
+
+<!-- Results -->
+<div class="card hidden" id="summaryCard">
+  <h2>2. Analysis Summary</h2>
+  <div class="sboxes" id="summaryBoxes"></div>
+  <div id="snpInfo" style="margin-top:14px;font-size:.9em;color:#555"></div>
+</div>
+
+<div class="card hidden" id="compCard">
+  <h2>3. Phenotype Comparison by Allele Group</h2>
+  <p style="color:#555;font-size:.88em;margin-bottom:14px">
+    Box plots comparing trait distributions between accessions carrying
+    REF (homozygous), heterozygous, or ALT (homozygous) alleles at the lead SNP.
+  </p>
+  <div class="tabs" id="traitTabs"></div>
+  <div id="traitPanels"></div>
+  <div id="statsTable" style="margin-top:16px"></div>
+</div>
+
+<div class="card hidden" id="hapCard">
+  <h2>4. Haplotype Analysis</h2>
+  <p style="color:#555;font-size:.88em;margin-bottom:14px">
+    Accessions grouped by their allele combination across SNPs in the region.
+    Each letter = R (REF), H (HET), A (ALT) at each SNP position.
+  </p>
+  <div id="hapContent"></div>
+</div>
+
+<div class="card hidden" id="accCard">
+  <h2>5. Accession-Level Genotype–Phenotype Table</h2>
+  <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+    <input type="text" id="accSearch"
+           placeholder="Search accession..."
+           style="width:220px;padding:7px 12px;border:1px solid #ccc;
+                  border-radius:6px;font-size:.88em">
+    <select id="grpFilter" style="padding:7px 12px;border:1px solid #ccc;
+            border-radius:6px;font-size:.88em">
+      <option value="">All groups</option>
+      <option value="hom_ref">REF homozygous</option>
+      <option value="het">Heterozygous</option>
+      <option value="hom_alt">ALT homozygous</option>
+    </select>
+    <button class="dl-btn" onclick="downloadAccTable()">⬇ Download CSV</button>
+  </div>
+  <div class="table-wrap" id="accTableWrap"></div>
+</div>
+
+<div class="card hidden" id="divCard">
+  <h2>6. Divergent Accessions</h2>
+  <p style="color:#555;font-size:.88em;margin-bottom:14px">
+    Accessions whose phenotype is unexpected given their allele:
+    <b>REF allele but high phenotype</b> (may carry effects at other loci) or
+    <b>ALT allele but low phenotype</b> (possibly suppressed or epistatic).
+  </p>
+  <div id="divContent"></div>
+</div>
+
+<div class="card hidden" id="dlCard">
+  <h2>7. Download Results</h2>
+  <div id="dlBtns"></div>
+</div>
+
+</div><!-- /wrap -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+const API = "/api/postgwas";
+const $ = id => document.getElementById(id);
+let _r = null;
+let _charts = {};
+
+function show(el){ el.classList.remove("hidden"); }
+function hide(el){ el.classList.add("hidden"); }
+function setStatus(msg, type="info"){
+  const el=$("status");
+  el.textContent=msg; el.className="status "+type; show(el);
+}
+
+const GRP_LABEL = {
+  hom_ref: "REF (T/T)", het: "Heterozygous", hom_alt: "ALT (C/C)"
+};
+const GRP_COLOR = {
+  hom_ref: "#1769aa", het: "#f57f17", hom_alt: "#b71c1c"
+};
+
+// ── Render everything ──────────────────────────────────────
+function render(r){
+  _r = r;
+
+  // 2. Summary
+  const snp = r.leadSnp;
+  $("summaryBoxes").innerHTML = [
+    ["Total accessions", r.sampleCount],
+    ["REF (hom)", r.groupCounts.hom_ref],
+    ["HET", r.groupCounts.het],
+    ["ALT (hom)", r.groupCounts.hom_alt],
+    ["Traits", r.traits.length],
+    ["Divergent", r.divergentAccessions.length],
+  ].map(([l,v])=>`
+    <div class="sbox">
+      <div class="sbox-label">${l}</div>
+      <div class="sbox-val">${v}</div>
+    </div>`).join("");
+
+  $("snpInfo").innerHTML = `
+    <strong>Lead SNP:</strong>
+    <code style="background:#f0f4f8;padding:2px 6px;border-radius:4px">
+      ${snp.id}
+    </code>
+    &nbsp;|&nbsp; <strong>Chr:</strong> ${snp.chrom}
+    &nbsp;|&nbsp; <strong>Position:</strong> ${snp.pos.toLocaleString()}
+    &nbsp;|&nbsp; <strong>REF:</strong>
+    <span style="color:#1769aa;font-weight:700">${snp.ref}</span>
+    &nbsp;|&nbsp; <strong>ALT:</strong>
+    <span style="color:#b71c1c;font-weight:700">${snp.alt}</span>`;
+  show($("summaryCard"));
+
+  // 3. Phenotype comparison
+  renderTraitTabs(r);
+  show($("compCard"));
+
+  // 4. Haplotypes
+  renderHaplotypes(r);
+  show($("hapCard"));
+
+  // 5. Accession table
+  renderAccTable(r.accessionTable);
+  show($("accCard"));
+
+  // 6. Divergent accessions
+  renderDivergent(r);
+  show($("divCard"));
+
+  // 7. Downloads
+  $("dlBtns").innerHTML = `
+    <button class="dl-btn" onclick="dlAccCSV()">⬇ Accession table CSV</button>
+    <button class="dl-btn" onclick="dlDivCSV()">⬇ Divergent accessions CSV</button>
+    <button class="dl-btn" onclick="dlJSON()">⬇ Full results JSON</button>`;
+  show($("dlCard"));
+
+  $("summaryCard").scrollIntoView({behavior:"smooth"});
+}
+
+// ── Trait tabs + box plots ─────────────────────────────────
+function renderTraitTabs(r){
+  const tabs = $("traitTabs");
+  const panels = $("traitPanels");
+  tabs.innerHTML = ""; panels.innerHTML = "";
+
+  r.traits.forEach((trait, ti) => {
+    const tab = document.createElement("div");
+    tab.className = "tab" + (ti===0?" active":"");
+    tab.textContent = trait;
+    tab.onclick = () => {
+      document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p=>p.classList.remove("active"));
+      tab.classList.add("active");
+      $("panel-"+ti).classList.add("active");
+    };
+    tabs.appendChild(tab);
+
+    const panel = document.createElement("div");
+    panel.id = "panel-"+ti;
+    panel.className = "tab-panel" + (ti===0?" active":"");
+
+    // Build canvas for box plot
+    panel.innerHTML = `
+      <div class="boxplot-row">
+        ${["hom_ref","het","hom_alt"].map(grp => {
+          const vals = r.boxplotData[trait][grp] || [];
+          if(!vals.length) return "";
+          return `<div class="boxplot-panel">
+            <div class="boxplot-title">
+              <span class="${grp==="hom_ref"?"grp-ref":grp==="het"?"grp-het":"grp-alt"}">
+                ${GRP_LABEL[grp]}
+              </span>
+              <span style="color:#666;font-size:.82em;margin-left:6px">
+                n=${vals.length}
+              </span>
+            </div>
+            <canvas id="bp-${ti}-${grp}" height="180"></canvas>
+          </div>`;
+        }).join("")}
+      </div>
+      <div style="margin-top:16px">${renderStatsTable(r, trait)}</div>`;
+    panels.appendChild(panel);
+
+    // Draw charts after DOM settles
+    setTimeout(() => {
+      ["hom_ref","het","hom_alt"].forEach(grp => {
+        const canvas = $(`bp-${ti}-${grp}`);
+        if(!canvas) return;
+        const vals = (r.boxplotData[trait][grp] || []).filter(v=>v!=null);
+        if(!vals.length) return;
+        drawBoxPlot(canvas, vals, grp, trait);
+      });
+    }, 50);
+  });
+}
+
+function drawBoxPlot(canvas, vals, grp, trait){
+  const ctx = canvas.getContext("2d");
+  const n = vals.length;
+  const sorted = [...vals].sort((a,b)=>a-b);
+  const min = sorted[0], max = sorted[n-1];
+  const q1  = sorted[Math.floor(n*0.25)];
+  const med = sorted[Math.floor(n*0.50)];
+  const q3  = sorted[Math.floor(n*0.75)];
+  const mean = vals.reduce((a,b)=>a+b,0)/n;
+  const iqr = q3-q1;
+  const lo  = Math.max(min, q1-1.5*iqr);
+  const hi  = Math.min(max, q3+1.5*iqr);
+  const outliers = vals.filter(v=>v<lo||v>hi);
+  const col = GRP_COLOR[grp];
+
+  if(_charts[canvas.id]) _charts[canvas.id].destroy();
+
+  _charts[canvas.id] = new Chart(ctx, {
+    type:"scatter",
+    data:{
+      datasets:[
+        // Box (IQR)
+        {data:[{x:0.5,y:q1},{x:0.5,y:q3}],
+         type:"bar",barThickness:60,
+         backgroundColor:col+"33",borderColor:col,borderWidth:1.5,
+         label:"IQR"},
+        // Whiskers
+        {data:[{x:0.5,y:lo},{x:0.5,y:q1}],
+         type:"line",borderColor:col,borderWidth:1.5,
+         pointRadius:0,label:""},
+        {data:[{x:0.5,y:q3},{x:0.5,y:hi}],
+         type:"line",borderColor:col,borderWidth:1.5,
+         pointRadius:0,label:""},
+        // Median
+        {data:[{x:0.4,y:med},{x:0.6,y:med}],
+         type:"line",borderColor:col,borderWidth:3,
+         pointRadius:0,label:"Median"},
+        // Mean diamond
+        {data:[{x:0.5,y:mean}],
+         type:"scatter",pointStyle:"triangle",
+         backgroundColor:"#fff",borderColor:col,
+         borderWidth:2,pointRadius:7,label:"Mean"},
+        // Outliers
+        {data:outliers.map(v=>({x:0.5,y:v})),
+         type:"scatter",backgroundColor:col+"88",
+         borderColor:col,pointRadius:4,label:""},
+      ]
+    },
+    options:{
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:ctx2=>`${ctx2.dataset.label||""}: ${ctx2.parsed.y?.toFixed(3)||""}`}}},
+      scales:{
+        x:{display:false,min:0,max:1},
+        y:{title:{display:true,text:trait,font:{size:11}},
+           grid:{color:"#f0f2f5"}}
+      },
+      animation:{duration:300},
+      responsive:true, maintainAspectRatio:false
+    }
+  });
+}
+
+function renderStatsTable(r, trait){
+  const rows = ["hom_ref","het","hom_alt"].map(grp => {
+    const s = r.groupStats[grp][trait];
+    if(!s || !s.n) return "";
+    return `<tr>
+      <td><span class="${grp==="hom_ref"?"grp-ref":grp==="het"?"grp-het":"grp-alt"}">
+        ${GRP_LABEL[grp]}</span></td>
+      <td style="text-align:center">${s.n}</td>
+      <td style="text-align:right;font-weight:600">${s.mean}</td>
+      <td style="text-align:right">${s.sd}</td>
+      <td style="text-align:right">${s.min}</td>
+      <td style="text-align:right">${s.q1}</td>
+      <td style="text-align:right">${s.median}</td>
+      <td style="text-align:right">${s.q3}</td>
+      <td style="text-align:right">${s.max}</td>
+    </tr>`;
+  }).join("");
+
+  return `<table style="font-size:.84em">
+    <thead><tr>
+      <th>Group</th><th>n</th><th>Mean</th><th>SD</th>
+      <th>Min</th><th>Q1</th><th>Median</th><th>Q3</th><th>Max</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+// ── Haplotype analysis ─────────────────────────────────────
+function renderHaplotypes(r){
+  const snps = r.regionSnps;
+  const haps = r.haplotypeSummary;
+
+  let html = `
+    <div style="margin-bottom:12px;font-size:.88em;color:#555">
+      <strong>SNPs in haplotype block:</strong>
+      ${snps.map(s=>`<code style="background:#f0f4f8;padding:2px 6px;
+        border-radius:4px;margin:2px;display:inline-block">${s}</code>`
+      ).join("")}
+    </div>
+    <div style="font-size:.82em;color:#888;margin-bottom:10px">
+      Haplotype code: <b>R</b>=REF homozygous &nbsp;
+      <b>H</b>=heterozygous &nbsp; <b>A</b>=ALT homozygous &nbsp;
+      <b>.</b>=missing
+    </div>`;
+
+  haps.slice(0,10).forEach(hp => {
+    const trait = r.traits[0];
+    const s = hp.phenotype[trait];
+    const meanStr = s ? `mean ${trait}: <b>${s.mean}</b>` : "";
+    html += `
+      <div style="display:flex;align-items:center;gap:12px;padding:8px 12px;
+                  margin:4px 0;background:#f9fafb;border-radius:7px;
+                  border:1px solid #e8ecf0;flex-wrap:wrap">
+        <span class="hap-str">${hp.haplotype}</span>
+        <span style="background:#1769aa;color:#fff;padding:2px 8px;
+          border-radius:12px;font-size:.82em">${hp.count} accessions</span>
+        <span style="color:#555;font-size:.85em">${meanStr}</span>
+        <span style="color:#888;font-size:.78em;margin-left:auto">
+          ${hp.accessions.slice(0,5).join(", ")}${hp.accessions.length>5?
+          ` + ${hp.accessions.length-5} more`:""}
+        </span>
+      </div>`;
+  });
+
+  if(haps.length > 10)
+    html += `<p style="color:#666;font-size:.85em;margin-top:8px">
+      Showing top 10 of ${haps.length} haplotypes.</p>`;
+
+  $("hapContent").innerHTML = html;
+}
+
+// ── Accession table ────────────────────────────────────────
+let _allRows = [];
+function renderAccTable(rows){
+  _allRows = rows;
+  buildAccTable(rows);
+
+  $("accSearch").oninput = filterAcc;
+  $("grpFilter").onchange = filterAcc;
+}
+
+function filterAcc(){
+  const q   = $("accSearch").value.toLowerCase();
+  const grp = $("grpFilter").value;
+  const filtered = _allRows.filter(r =>
+    (!q || r.accession.toLowerCase().includes(q)) &&
+    (!grp || r.group === grp)
+  );
+  buildAccTable(filtered);
+}
+
+function buildAccTable(rows){
+  const traits = _r.traits;
+  const thead = `<thead><tr>
+    <th>Accession</th><th>Genotype</th><th>Group</th>
+    ${traits.map(t=>`<th>${t}</th>`).join("")}
+  </tr></thead>`;
+
+  const tbody = rows.slice(0,500).map(row => {
+    const grpBadge = row.group==="hom_ref"
+      ? `<span class="grp-ref">REF hom</span>`
+      : row.group==="het"
+      ? `<span class="grp-het">HET</span>`
+      : row.group==="hom_alt"
+      ? `<span class="grp-alt">ALT hom</span>`
+      : `<span style="color:#aaa">missing</span>`;
+    const pheVals = traits.map(t =>
+      `<td style="text-align:right">${
+        row.phenotype[t]!=null ? row.phenotype[t].toFixed(2) : "—"
+      }</td>`).join("");
+    return `<tr>
+      <td style="font-family:monospace;font-size:.85em">${row.accession}</td>
+      <td style="font-family:monospace;font-weight:700;color:#333">${row.genotype}</td>
+      <td>${grpBadge}</td>
+      ${pheVals}
+    </tr>`;
+  }).join("");
+
+  $("accTableWrap").innerHTML =
+    `<table>${thead}<tbody>${tbody}</tbody></table>` +
+    (rows.length>500
+      ? `<p style="color:#666;font-size:.85em;margin-top:8px">
+          Showing 500 of ${rows.length} rows. Download CSV for full table.</p>` : "");
+}
+
+// ── Divergent accessions ───────────────────────────────────
+function renderDivergent(r){
+  if(!r.divergentAccessions.length){
+    $("divContent").innerHTML =
+      `<p style="color:#666">No divergent accessions found.</p>`;
+    return;
+  }
+
+  // Group by type
+  const refHigh = r.divergentAccessions
+    .filter(d=>d.divergence_type==="REF_allele_HIGH_phenotype");
+  const altLow  = r.divergentAccessions
+    .filter(d=>d.divergence_type==="ALT_allele_LOW_phenotype");
+
+  function divCard(d){
+    return `<div class="div-card">
+      <div style="display:flex;justify-content:space-between;
+                  align-items:center;flex-wrap:wrap;gap:8px">
+        <span class="div-name">🔎 ${d.accession}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="${d.group==="hom_ref"?"div-badge-ref":"div-badge-alt"}">
+            ${d.group==="hom_ref"?"REF allele":"ALT allele"}
+          </span>
+          <span style="background:#f5f5f5;border:1px solid #ddd;padding:2px 8px;
+            border-radius:4px;font-size:.78em">
+            ${d.trait}: ${d.phenotype_value}
+          </span>
+          <span style="background:#fff3e0;border:1px solid #ffd54f;padding:2px 8px;
+            border-radius:4px;font-size:.78em;font-weight:700">
+            z = ${d.z_score}
+          </span>
+        </div>
+      </div>
+      <p style="margin-top:8px;font-size:.85em;color:#555">${d.note}</p>
+    </div>`;
+  }
+
+  let html = "";
+  if(refHigh.length){
+    html += `<div style="margin:14px 0 8px;font-weight:700;color:#1769aa;
+      border-bottom:2px solid #1769aa;padding-bottom:4px">
+      REF allele but high phenotype — possible other loci (${refHigh.length})
+    </div>`;
+    // Deduplicate by accession (show each accession once)
+    const seen = new Set();
+    refHigh.forEach(d => {
+      if(!seen.has(d.accession)){
+        seen.add(d.accession);
+        html += divCard(d);
+      }
+    });
+  }
+  if(altLow.length){
+    html += `<div style="margin:14px 0 8px;font-weight:700;color:#b71c1c;
+      border-bottom:2px solid #b71c1c;padding-bottom:4px">
+      ALT allele but low phenotype — possibly suppressed or epistatic (${altLow.length})
+    </div>`;
+    const seen = new Set();
+    altLow.forEach(d => {
+      if(!seen.has(d.accession)){
+        seen.add(d.accession);
+        html += divCard(d);
+      }
+    });
+  }
+
+  $("divContent").innerHTML = html;
+}
+
+// ── Downloads ──────────────────────────────────────────────
+function dlAccCSV(){
+  if(!_r) return;
+  const traits = _r.traits;
+  const hdr = ["Accession","Genotype","Group",...traits].join(",");
+  const rows = _r.accessionTable.map(r =>
+    [r.accession, r.genotype, r.group,
+     ...traits.map(t=>r.phenotype[t]!=null?r.phenotype[t]:"")
+    ].join(",")
+  );
+  dlCSV([hdr,...rows].join("\n"), "postgwas_accessions.csv");
+}
+function dlDivCSV(){
+  if(!_r) return;
+  const hdr = "Accession,Group,Genotype,Trait,Value,Z_score,Type,Note";
+  const rows = _r.divergentAccessions.map(d =>
+    [d.accession,d.group,d.genotype,d.trait,
+     d.phenotype_value,d.z_score,d.divergence_type,
+     `"${d.note.replace(/"/g,'""')}"`
+    ].join(",")
+  );
+  dlCSV([hdr,...rows].join("\n"), "divergent_accessions.csv");
+}
+function dlJSON(){
+  if(!_r) return;
+  const url=URL.createObjectURL(
+    new Blob([JSON.stringify(_r,null,2)],{type:"application/json"}));
+  const a=Object.assign(document.createElement("a"),
+    {href:url,download:"postgwas_results.json"});
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+function dlCSV(text, filename){
+  const url=URL.createObjectURL(new Blob([text],{type:"text/csv"}));
+  const a=Object.assign(document.createElement("a"),
+    {href:url,download:filename});
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+window.downloadAccTable=dlAccCSV;
+
+// ── Analyze button ─────────────────────────────────────────
+$("analyzeBtn").onclick = async () => {
+  const hmpFile  = $("hmpFile").files[0];
+  const pheFile  = $("pheFile").files[0];
+  const leadSnp  = $("leadSnp").value.trim();
+  const regSnps  = $("regionSnps").value.trim();
+
+  if(!hmpFile){ setStatus("Upload a HapMap genotype file.","err"); return; }
+  if(!pheFile){ setStatus("Upload a phenotype file.","err"); return; }
+  if(!leadSnp){ setStatus("Enter a lead SNP ID.","err"); return; }
+
+  ["summaryCard","compCard","hapCard","accCard","divCard","dlCard"]
+    .forEach(id=>hide($(id)));
+  Object.values(_charts).forEach(c=>c.destroy());
+  _charts={};
+
+  $("analyzeBtn").disabled = true;
+  setStatus(`Uploading files and running analysis...\nThis may take 30–60 seconds.`);
+
+  try{
+    const form = new FormData();
+    form.append("hmp_file", hmpFile);
+    form.append("phenotype_file", pheFile);
+    form.append("lead_snp", leadSnp);
+    if(regSnps) form.append("region_snps", regSnps);
+
+    const resp = await fetch(API+"/analyze",{method:"POST",body:form});
+    const data = await resp.json();
+    if(!resp.ok || data.error) throw new Error(data.error||"Analysis failed");
+
+    if(data.multiSnp){
+      setStatus(
+        `✓ Multi-SNP analysis complete — ${data.leadSnps.length} SNPs analyzed, `+
+        `${data.sampleCount} accessions.`,
+        "ok"
+      );
+      renderMulti(data);
+    } else {
+      setStatus(
+        `✓ Analysis complete — ${data.sampleCount} accessions, `+
+        `${data.groupCounts.hom_alt} ALT carriers, `+
+        `${data.divergentAccessions.length} divergent accessions found.`,
+        "ok"
+      );
+      render(data);
+    }
+  }catch(e){
+    setStatus("Error: "+e.message,"err");
+  }finally{
+    $("analyzeBtn").disabled=false;
+  }
+};
+
+// ── Multi-SNP render ──────────────────────────────────────
+function renderMulti(r){
+  // Show summary card
+  $("summaryBoxes").innerHTML = [
+    ["SNPs analyzed", r.leadSnps.length],
+    ["Accessions",    r.sampleCount],
+    ["Traits",        r.traits.length],
+  ].map(([l,v])=>`<div class="sbox">
+    <div class="sbox-label">${l}</div>
+    <div class="sbox-val">${v}</div>
+  </div>`).join("");
+  $("snpInfo").innerHTML = `<strong>Lead SNPs:</strong> `+
+    r.leadSnps.map(s=>`<code style="background:#f0f4f8;padding:2px 6px;
+      border-radius:4px;margin:2px;display:inline-block">${s}</code>`
+    ).join("");
+  show($("summaryCard"));
+
+  // Build comparison table per trait
+  const compHtml = r.traits.map(trait => {
+    const rows = r.results.filter(res=>!res.error).map(res => {
+      const ref = res.groupStats.hom_ref[trait];
+      const alt = res.groupStats.hom_alt[trait];
+      if(!ref||!alt) return "";
+      const diff = (alt.mean-ref.mean).toFixed(3);
+      const pct  = (((alt.mean-ref.mean)/ref.mean)*100).toFixed(1);
+      const col  = parseFloat(diff)>0?"#2e7d32":"#b71c1c";
+      return `<tr>
+        <td style="font-family:monospace;font-size:.85em">
+          <code style="background:#f0f4f8;padding:2px 6px;border-radius:4px">
+            ${res.leadSnp.id}
+          </code>
+        </td>
+        <td style="text-align:center">${res.groupCounts.hom_ref}</td>
+        <td style="text-align:center">${res.groupCounts.hom_alt}</td>
+        <td style="text-align:right">${ref.mean.toFixed(3)}</td>
+        <td style="text-align:right">${alt.mean.toFixed(3)}</td>
+        <td style="text-align:right;font-weight:700;color:${col}">
+          ${parseFloat(diff)>0?"+":""}${diff}
+        </td>
+        <td style="text-align:right;color:${col}">
+          ${parseFloat(pct)>0?"+":""}${pct}%
+        </td>
+      </tr>`;
+    }).join("");
+    return `<div style="margin-bottom:20px">
+      <div style="font-weight:700;font-size:.95em;color:#1a1a2e;
+        border-bottom:2px solid #1769aa;padding-bottom:4px;margin-bottom:10px">
+        ${trait}
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Lead SNP</th>
+            <th style="text-align:center">REF (n)</th>
+            <th style="text-align:center">ALT (n)</th>
+            <th style="text-align:right">REF mean</th>
+            <th style="text-align:right">ALT mean</th>
+            <th style="text-align:right">Δ (ALT−REF)</th>
+            <th style="text-align:right">% change</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+  }).join("");
+
+  $("traitTabs").innerHTML = "";
+  $("traitPanels").innerHTML = `
+    <h3 style="font-size:.95em;color:#555;margin-bottom:12px">
+      Phenotype means by allele group across all SNPs
+    </h3>
+    ${compHtml}
+    <div style="margin-top:16px;padding:12px;background:#e8f4fd;
+      border-radius:8px;font-size:.88em;color:#1769aa">
+      💡 <strong>Tip:</strong> SNPs with largest Δ values have strongest
+      phenotypic effect. Use the lead SNP with highest Δ for single-SNP
+      analysis to get box plots, haplotype analysis and divergent accessions.
+    </div>`;
+  $("statsTable").innerHTML = "";
+  show($("compCard"));
+
+  // Show accession table for first SNP result
+  if(r.results[0] && !r.results[0].error){
+    renderAccTable(r.results[0].accessionTable);
+    show($("accCard"));
+  }
+  show($("dlCard"));
+  $("dlBtns").innerHTML = `
+    <button class="dl-btn" onclick="dlJSON()">⬇ Full results JSON</button>`;
+  $("summaryCard").scrollIntoView({behavior:"smooth"});
+}
+
+$("clearBtn").onclick = () => {
+  $("hmpFile").value=""; $("pheFile").value="";
+  $("leadSnp").value=""; $("regionSnps").value="";
+  hide($("status"));
+  ["summaryCard","compCard","hapCard","accCard","divCard","dlCard"]
+    .forEach(id=>hide($(id)));
+};
+</script>
+</body>
+</html>
