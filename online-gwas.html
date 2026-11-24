@@ -276,7 +276,22 @@ Genotype / HapMap file
 <p class="small">
 The first phenotype column must contain accession/taxa names.
 All remaining phenotype columns should contain numeric traits.
+Maximum 8 traits per run.
 </p>
+<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">
+  <a href="example_phenotype.xlsx" download
+     style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;
+            background:#e8f4fd;border:1px solid #1769aa;border-radius:6px;
+            color:#1769aa;text-decoration:none;font-size:.85em;font-weight:600">
+    ⬇ Example Phenotype (.xlsx)
+  </a>
+  <a href="example_genotype.hmp.txt" download
+     style="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;
+            background:#e8f4fd;border:1px solid #1769aa;border-radius:6px;
+            color:#1769aa;text-decoration:none;font-size:.85em;font-weight:600">
+    ⬇ Example Genotype (.hmp.txt)
+  </a>
+</div>
 
 </div>
 
@@ -301,6 +316,33 @@ MLM
 FarmCPU
 </label>
 
+</div>
+
+<div style="margin:16px 0 10px;padding:14px;background:#f8f9fa;border-radius:8px;border:1px solid #e1e5e9">
+  <label style="font-weight:600;display:block;margin-bottom:10px;font-size:.95em">
+    Significance thresholds
+  </label>
+  <div style="display:flex;gap:16px;flex-wrap:wrap">
+    <div>
+      <label for="threshold1" style="font-size:.82em;color:#555;display:block;margin-bottom:3px">
+        Primary (blank = auto Bonferroni)
+      </label>
+      <input id="threshold1" type="text" placeholder="e.g. 1e-6 or leave blank"
+             style="width:200px;padding:7px 10px;border:1px solid #ccc;
+                    border-radius:6px;font-size:.88em">
+    </div>
+    <div>
+      <label for="threshold2" style="font-size:.82em;color:#555;display:block;margin-bottom:3px">
+        Secondary (dashed line)
+      </label>
+      <input id="threshold2" type="text" value="1e-4"
+             style="width:200px;padding:7px 10px;border:1px solid #ccc;
+                    border-radius:6px;font-size:.88em">
+    </div>
+  </div>
+  <p style="margin:8px 0 0;color:#666;font-size:.82em">
+    Primary defaults to Bonferroni (0.05 ÷ n_SNPs). Secondary adds a suggestive threshold line.
+  </p>
 </div>
 
 <div class="online-gwas-actions">
@@ -341,9 +383,17 @@ Waiting for input files.
 
 </div>
 
+<div class="card hidden" id="sigSnpsCard">
+
+<h2>6. Significant SNPs</h2>
+
+<div id="sigSnpsContent"></div>
+
+</div>
+
 <div class="card hidden" id="downloadsCard">
 
-<h2>6. Download results</h2>
+<h2>7. Download results</h2>
 
 <div id="downloads" class="results-grid"></div>
 

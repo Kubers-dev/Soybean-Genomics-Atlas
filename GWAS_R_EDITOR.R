@@ -11,6 +11,7 @@ library(rMVP)
 library(readxl)
 library(data.table)
 library(bigmemory)
+library(CMplot)
 
 # Optional parallel package
 library(parallel)
@@ -425,11 +426,9 @@ for (i in 2:ncol(phenotype_mvp)) {
         "FarmCPU"
       ),
 
-      # Save results
+      # Save results — CMplot handles all visualization
       file.output = c(
         "pmap",
-        "pmap.signal",
-        "plot",
         "log"
       )
     )
@@ -508,7 +507,176 @@ for (i in 2:ncol(phenotype_mvp)) {
   )
 
 
+
   # --------------------------------------------------------
+
+  # --------------------------------------------------------
+  # CMplot — Single Multi-tracks Manhattan with highlights
+  # --------------------------------------------------------
+
+  if (!is.null(result)) {
+
+    chrom_to_int <- function(x) {
+      n <- as.integer(sub(".*GM([0-9]+)$", "\\1", x, perl=TRUE))
+      ifelse(is.na(n) | n < 1 | n > 20, 0L, n)
+    }
+
+    pmap_files <- list.files(
+      trait_dir,
+      pattern   = paste0("^", make.names(TRAIT), "\\.(GLM|MLM|FarmCPU)\\.csv$"),
+      full.names = TRUE,
+      recursive  = FALSE
+    )
+    cat("\nPmap files found:", length(pmap_files), "\n")
+
+    if (length(pmap_files) > 0) {
+
+      pmap_list <- Filter(Negate(is.null), lapply(pmap_files, function(f)
+        tryCatch(read.csv(f, header=TRUE, check.names=FALSE, stringsAsFactors=FALSE),
+                 error=function(e) NULL)
+      ))
+
+      if (length(pmap_list) > 0) {
+
+        base_df       <- pmap_list[[1]]
+        chrom_numeric <- chrom_to_int(base_df$CHROM)
+
+        cmplot_df <- data.frame(
+          SNP        = base_df$SNP,
+          Chromosome = chrom_numeric,
+          Position   = base_df$POS,
+          stringsAsFactors = FALSE
+        )
+        for (pf in pmap_list) {
+          pcol <- colnames(pf)[ncol(pf)]
+          cmplot_df[[pcol]] <- pf[[pcol]][match(cmplot_df$SNP, pf$SNP)]
+        }
+        cmplot_df <- cmplot_df[cmplot_df$Chromosome > 0, ]
+
+        chr_labels     <- paste0("Chr", 1:20)
+        bonf_threshold <- 0.05 / nrow(cmplot_df)
+        p_cols         <- colnames(cmplot_df)[4:ncol(cmplot_df)]
+
+        # Use user-defined primary threshold if provided, else Bonferroni
+        if (exists("USER_THRESHOLD1") && !is.null(USER_THRESHOLD1)) {
+          primary_threshold <- USER_THRESHOLD1
+          cat("Using user primary threshold:", primary_threshold, "\n")
+        } else {
+          primary_threshold <- bonf_threshold
+          cat("Using Bonferroni threshold:", primary_threshold, "\n")
+        }
+
+        secondary_threshold <- if (exists("USER_THRESHOLD2")) USER_THRESHOLD2 else 1e-4
+
+        cat("SNPs:", nrow(cmplot_df), "| Primary:", primary_threshold,
+            "| Secondary:", secondary_threshold, "\n")
+        cat("Models:", paste(p_cols, collapse=", "), "\n")
+
+        # Significant SNPs per model for highlighting
+        SNPs_highlight <- lapply(p_cols, function(pc) {
+          s <- cmplot_df$SNP[!is.na(cmplot_df[[pc]]) & cmplot_df[[pc]] < bonf_threshold]
+          if (length(s) == 0) s <- cmplot_df$SNP[!is.na(cmplot_df[[pc]]) &
+                                                   cmplot_df[[pc]] == min(cmplot_df[[pc]], na.rm=TRUE)]
+          s
+        })
+
+        cat("Significant SNPs per model:",
+            paste(sapply(SNPs_highlight, length), collapse=", "), "\n")
+
+        # Generate one Manhattan plot per model — each with Chr labels
+        custom_colors <- c(
+          "#2196F3","#1565C0","#4CAF50","#2E7D32","#FF9800","#E65100",
+          "#9C27B0","#6A1B9A","#F44336","#B71C1C","#00BCD4","#006064",
+          "#FF5722","#BF360C","#8BC34A","#558B2F","#E91E63","#880E4F",
+          "#795548","#4E342E"
+        )
+
+        cmplot_params <- list(
+          plot.type         = "m",
+          col               = custom_colors,
+          chr.labels        = chr_labels,
+          chr.labels.angle  = 45,
+          chr.border        = TRUE,
+          threshold         = c(primary_threshold, secondary_threshold),
+          threshold.lty     = c(1, 2),
+          threshold.lwd     = c(1.5, 1),
+          threshold.col     = c("black", "grey50"),
+          amplify           = TRUE,
+          signal.col        = c("red", "green3"),
+          signal.cex        = 1.5,
+          signal.pch        = c(19, 19),
+          chr.den.col       = c("darkgreen", "yellow", "red"),
+          bin.size          = 1e6,
+          highlight.col     = NULL,
+          ylab.pos          = 2,
+          axis.cex          = 0.9,
+          mar               = c(6, 6, 3, 3),
+          dpi               = 600,
+          file              = "jpg",
+          file.output       = TRUE,
+          verbose           = FALSE,
+          width             = 16,
+          height            = 5
+        )
+
+        for (pc in p_cols) {
+          # Build single-model data frame
+          one_df <- cmplot_df[, c("SNP","Chromosome","Position", pc)]
+
+          # Significant SNPs for this model
+          sig_snps <- one_df$SNP[!is.na(one_df[[pc]]) &
+                                  one_df[[pc]] < primary_threshold]
+          if (length(sig_snps) == 0)
+            sig_snps <- one_df$SNP[which.min(one_df[[pc]])]
+
+          model_name <- sub(paste0("^", make.names(TRAIT), "\\."), "", pc)
+
+          tryCatch({
+            args <- c(
+              list(one_df,
+                   highlight      = list(sig_snps),
+                   highlight.text = list(sig_snps),
+                   highlight.text.cex  = 0.9,
+                   highlight.text.font = 3,
+                   file.name      = paste0(TRAIT, ".Manhattan.", model_name)),
+              cmplot_params
+            )
+            do.call(CMplot, args)
+            cat("Manhattan saved:", model_name, "\n")
+          }, error=function(e) cat("Manhattan ERROR", model_name, ":",
+                                   conditionMessage(e), "\n"))
+
+          # QQ plot for this model
+          tryCatch({
+            CMplot(
+              one_df,
+              plot.type    = "q",
+              conf.int     = TRUE,
+              conf.int.col = NULL,
+              threshold.col = "red",
+              threshold.lty = 2,
+              signal.pch   = 19,
+              signal.cex   = 1.2,
+              signal.col   = "red",
+              box          = FALSE,
+              file         = "jpg",
+              file.name    = paste0(TRAIT, ".QQplot.", model_name),
+              dpi          = 300,
+              file.output  = TRUE,
+              verbose      = FALSE,
+              width        = 5,
+              height       = 5
+            )
+            cat("QQ plot saved:", model_name, "\n")
+          }, error=function(e) cat("QQ ERROR", model_name, ":",
+                                   conditionMessage(e), "\n"))
+        }
+
+        cat("CMplot visualizations saved for trait:", TRAIT, "\n")
+      }
+    }
+  }
+
   # Return to main output directory
   # --------------------------------------------------------
 

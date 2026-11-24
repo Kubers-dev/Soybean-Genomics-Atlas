@@ -132,7 +132,7 @@ class GWASHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Disposition",
-                         f'attachment; filename="{file_path.name}"')
+                         f'inline; filename="{file_path.name}"')
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -199,9 +199,8 @@ class GWASHandler(BaseHTTPRequestHandler):
             phenotype_path.write_bytes(fields["phenotype"]["data"])
             genotype_path.write_bytes(fields["genotype"]["data"])
 
-            submitted_code = fields["code"]["data"].decode(
-                "utf-8", errors="replace"
-            )
+            # Always use the local MASTER_R script
+            submitted_code = MASTER_R.read_text(encoding="utf-8")
 
             execution_code = prepare_r_code(
                 submitted_code,
@@ -209,6 +208,24 @@ class GWASHandler(BaseHTTPRequestHandler):
                 genotype_path,
                 output_dir
             )
+
+            # Inject user-defined thresholds if provided
+            t1 = fields.get("threshold1", {}).get("data", b"").decode().strip()
+            t2 = fields.get("threshold2", {}).get("data", b"0.0001").decode().strip()
+            if not t2:
+                t2 = "0.0001"
+            if t1:
+                execution_code = execution_code + f"""
+# User-defined thresholds (injected by server)
+USER_THRESHOLD1 <- {t1}
+USER_THRESHOLD2 <- {t2}
+"""
+            else:
+                execution_code = execution_code + f"""
+# User-defined secondary threshold
+USER_THRESHOLD1 <- NULL  # will use Bonferroni
+USER_THRESHOLD2 <- {t2}
+"""
 
             execution_r.write_text(
                 execution_code,
