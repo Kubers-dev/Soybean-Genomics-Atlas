@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SNP Clumping | Soybean Genomics Atlas</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f5f7fa;color:#222;font-size:14px}
+.hdr{background:#1a1a2e;color:#fff;padding:13px 24px;display:flex;justify-content:space-between;align-items:center}
+.hdr h1{font-size:1.2em;font-weight:700}
+.hdr p{font-size:.8em;opacity:.75;margin-top:2px}
+.back{color:#90caf9;text-decoration:none;font-size:.88em}
+.progress-nav{background:#fff;border-bottom:1px solid #e1e5e9;padding:10px 24px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pstep{padding:4px 12px;border-radius:16px;font-size:.8em;font-weight:600;color:#888;border:1px solid #e1e5e9}
+.pstep.active{background:#1769aa;color:#fff;border-color:#1769aa}
+.pstep.done{background:#e8f4fd;color:#1769aa;border-color:#1769aa}
+.parr{color:#ccc;font-size:.9em}
+.wrap{max-width:1300px;margin:auto;padding:20px 20px 60px}
+.card{background:#fff;border:1px solid #dfe3e8;border-radius:12px;margin:14px 0;overflow:hidden}
+.card-hdr{padding:14px 20px;border-bottom:1px solid #f0f2f5;display:flex;align-items:center;gap:10px}
+.card-hdr h2{font-size:1em;font-weight:700;color:#1a1a2e}
+.card-hdr .desc{font-size:.82em;color:#888;margin-left:auto}
+.snum{width:24px;height:24px;border-radius:50%;background:#e8f4fd;color:#1769aa;font-size:.78em;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card-body{padding:18px 20px}
+.hidden{display:none}
+label{display:block;font-weight:600;font-size:.85em;margin:10px 0 4px;color:#333}
+input[type=file],input[type=text],input[type=number],select{width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:7px;font-size:.88em}
+small{color:#777;font-size:.78em;display:block;margin-top:3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.btn{padding:10px 22px;border:0;border-radius:7px;font-weight:700;cursor:pointer;font-size:.9em}
+.btn-primary{background:#1769aa;color:#fff}.btn-primary:hover{opacity:.88}.btn-primary:disabled{opacity:.5}
+.btn-secondary{background:#f0f4f8;color:#333;border:1px solid #ccc}
+.btn-row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.status-box{padding:12px 16px;border-radius:8px;font-size:.88em;margin-top:14px}
+.status-info{background:#eef1f4;color:#333}
+.status-ok{background:#e8f7ed;color:#176b35}
+.status-err{background:#ffe8e8;color:#9b111e}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.metric{background:#f7f9fb;border:1px solid #e1e5e9;border-radius:8px;padding:11px;text-align:center}
+.metric-val{font-size:1.5em;font-weight:700;color:#1a1a2e;line-height:1}
+.metric-lbl{font-size:.72em;color:#777;text-transform:uppercase;letter-spacing:.4px;margin-top:4px}
+/* Clump results */
+.clump-item{background:#fff;border:1px solid #dfe3e8;border-radius:10px;margin:10px 0;overflow:hidden}
+.clump-lead{padding:14px 16px;background:#f0f4f8;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.clump-lead-snp{font-family:monospace;font-size:.95em;font-weight:700;color:#1a1a2e}
+.clump-pval{background:#fce8e8;color:#b71c1c;padding:3px 10px;border-radius:12px;font-size:.82em;font-weight:700}
+.clump-chr{background:#e8f4fd;color:#1769aa;padding:3px 10px;border-radius:12px;font-size:.82em}
+.clump-pos{font-size:.85em;color:#555}
+.clump-size{background:#f0f4f8;color:#333;padding:3px 10px;border-radius:12px;font-size:.82em;border:1px solid #dfe3e8}
+.clump-members{padding:12px 16px;border-top:1px solid #f0f2f5}
+.clump-member-title{font-size:.8em;color:#888;margin-bottom:8px}
+.clump-member{display:inline-block;background:#f9fafb;border:1px solid #e1e5e9;border-radius:5px;padding:3px 8px;margin:2px;font-size:.78em;font-family:monospace}
+.clump-member .r2{color:#1769aa;font-weight:600}
+/* Action buttons */
+.action-btns{padding:12px 16px;border-top:1px solid #f0f2f5;display:flex;gap:8px;flex-wrap:wrap}
+.action-btn{padding:7px 14px;border-radius:6px;font-size:.82em;font-weight:600;cursor:pointer;border:0;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+.btn-ld{background:#1769aa;color:#fff}.btn-ld:hover{opacity:.88}
+.btn-postgwas{background:#2e7d32;color:#fff}.btn-postgwas:hover{opacity:.88}
+.btn-copy{background:#f0f4f8;color:#333;border:1px solid #ccc}
+/* Chrom summary */
+.chrom-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chrom-pill{background:#e8f4fd;color:#1769aa;padding:5px 12px;border-radius:16px;font-size:.82em;font-weight:600}
+/* Workflow tip */
+.workflow-tip{background:#e8f7ed;border:1px solid #2e7d32;border-radius:8px;padding:12px 16px;font-size:.85em;color:#176b35;margin-top:12px;line-height:1.6}
+.dl-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;background:#e8f4fd;border:1px solid #1769aa;border-radius:6px;color:#1769aa;font-size:.8em;font-weight:600;cursor:pointer;margin:3px}
+.dl-btn:hover{background:#1769aa;color:#fff}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div><h1>Soybean Genomics Atlas</h1><p>Tennessee State University</p></div>
+  <a class="back" href="index.html">← Atlas Home</a>
+</div>
+
+<div class="progress-nav">
+  <span class="pstep active" data-sec="inputCard">Input</span>
+  <span class="parr">→</span>
+  <span class="pstep" data-sec="summaryCard">Summary</span>
+  <span class="parr">→</span>
+  <span class="pstep" data-sec="resultsCard">Independent SNPs</span>
+  <span class="parr">→</span>
+  <span class="pstep" data-sec="nextCard">Next steps</span>
+</div>
+
+<div class="wrap">
+
+<!-- 1. INPUT -->
+<div class="card" id="inputCard">
+  <div class="card-hdr">
+    <span class="snum">1</span>
+    <h2>Input data</h2>
+    <span class="desc">HapMap genotype + GWAS results CSV + thresholds</span>
+  </div>
+  <div class="card-body">
+    <div class="grid2">
+      <div>
+        <label>Genotype file (HapMap format)</label>
+        <input type="file" id="hmpFile" accept=".hmp.txt,.hmp,.txt,.gz">
+        <small>Same .hmp.txt file used for GWAS analysis</small>
+        <div style="margin-top:7px">
+          <a href="example_genotype.hmp.txt" download class="dl-btn">⬇ Example genotype</a>
+        </div>
+      </div>
+      <div>
+        <label>GWAS results CSV</label>
+        <input type="file" id="gwasFile" accept=".csv,.txt">
+        <small>Output from Online GWAS module — columns: SNP, CHROM, POS, p-value</small>
+      </div>
+      <div>
+        <label>p-value threshold</label>
+        <select id="pThresh">
+          <option value="5e-8">5×10⁻⁸ — genome-wide significant</option>
+          <option value="1e-6">1×10⁻⁶ — stringent suggestive</option>
+          <option value="1e-5">1×10⁻⁵ — suggestive</option>
+          <option value="1e-4" selected>1×10⁻⁴ — liberal suggestive</option>
+          <option value="1e-3">1×10⁻³ — exploratory</option>
+        </select>
+        <small>SNPs below this threshold are considered significant hits</small>
+      </div>
+      <div>
+        <label>r² threshold for clumping</label>
+        <select id="r2Thresh">
+          <option value="0.1" selected>0.1 — standard (recommended)</option>
+          <option value="0.2">0.2 — moderate</option>
+          <option value="0.3">0.3 — strict</option>
+          <option value="0.5">0.5 — very strict</option>
+        </select>
+        <small>SNPs with r² above this with the lead SNP are clumped together</small>
+      </div>
+      <div>
+        <label>Clumping window (kb, each side)</label>
+        <input type="number" id="windowKb" value="1000" min="100" max="5000" step="100">
+        <small>Search window around each lead SNP (default ±1Mb = 2Mb total)</small>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="runBtn" type="button">Run SNP Clumping</button>
+      <button class="btn btn-secondary" id="clearBtn" type="button">Clear</button>
+    </div>
+    <div id="statusBox" class="status-box status-info hidden"></div>
+  </div>
+</div>
+
+<!-- 2. SUMMARY -->
+<div class="card hidden" id="summaryCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">2</span>
+    <h2>Clumping summary</h2>
+    <span class="desc">Independent signal identification</span>
+  </div>
+  <div class="card-body">
+    <div class="metrics" id="summaryMetrics"></div>
+    <div id="chromSummary"></div>
+    <div class="workflow-tip" id="workflowTip"></div>
+  </div>
+</div>
+
+<!-- 3. INDEPENDENT SNPS -->
+<div class="card hidden" id="resultsCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">3</span>
+    <h2>Independent lead SNPs</h2>
+    <span class="desc">Each SNP represents a distinct genomic signal</span>
+  </div>
+  <div class="card-body">
+    <p style="font-size:.85em;color:#555;margin-bottom:14px">
+      Each box below is an independent GWAS signal. Click the buttons to run
+      LD Block Analysis or Post-GWAS Analysis for that SNP.
+    </p>
+    <div id="clumpResults"></div>
+  </div>
+</div>
+
+<!-- 4. NEXT STEPS -->
+<div class="card hidden" id="nextCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f7ed;color:#2e7d32">4</span>
+    <h2>Recommended next steps</h2>
+    <span class="desc">For each independent SNP</span>
+  </div>
+  <div class="card-body" id="nextSteps"></div>
+</div>
+
+</div>
+
+<script>
+const API="/api/clump";
+const $=id=>document.getElementById(id);
+let _r=null;
+
+function show(id){$(id).classList.remove("hidden")}
+function hide(id){$(id).classList.add("hidden")}
+function setStatus(msg,type="info"){
+  const el=$("statusBox");
+  el.textContent=msg;
+  el.className="status-box status-"+type;
+  show("statusBox");
+}
+
+document.querySelectorAll(".pstep").forEach(el=>{
+  el.onclick=()=>{
+    const t=$(el.dataset.sec);
+    if(t&&!t.classList.contains("hidden"))
+      t.scrollIntoView({behavior:"smooth",block:"start"});
+  };
+});
+
+$("runBtn").onclick=async()=>{
+  const hmpF=$("hmpFile").files[0];
+  const gwasF=$("gwasFile").files[0];
+  const pThresh=$("pThresh").value;
+  const r2Thresh=$("r2Thresh").value;
+  const windowKb=$("windowKb").value;
+
+  if(!hmpF){setStatus("Upload a HapMap genotype file.","err");return;}
+  if(!gwasF){setStatus("Upload a GWAS results CSV file.","err");return;}
+
+  ["summaryCard","resultsCard","nextCard"].forEach(hide);
+  $("runBtn").disabled=true;
+  setStatus(`Running SNP clumping — p≤${pThresh}, r²≥${r2Thresh}, window=±${windowKb}kb…`);
+
+  try{
+    const form=new FormData();
+    form.append("hmp_file",hmpF);
+    form.append("gwas_file",gwasF);
+    form.append("p_threshold",pThresh);
+    form.append("r2_threshold",r2Thresh);
+    form.append("window_kb",windowKb);
+
+    const resp=await fetch(API+"/clump",{method:"POST",body:form});
+    const data=await resp.json();
+    if(!resp.ok||data.error) throw new Error(data.error||"Clumping failed");
+
+    _r=data;
+    setStatus(`✓ Clumping complete — ${data.totalHits} significant SNPs → ${data.independentHits} independent signals.`,"ok");
+    renderAll(data);
+  }catch(e){
+    setStatus("Error: "+e.message,"err");
+  }finally{
+    $("runBtn").disabled=false;
+  }
+};
+
+function renderAll(r){
+  renderSummary(r);
+  renderResults(r);
+  renderNextSteps(r);
+  show("summaryCard");show("resultsCard");show("nextCard");
+  $("summaryCard").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function renderSummary(r){
+  $("summaryMetrics").innerHTML=[
+    ["Total hits",r.totalHits,"#b71c1c"],
+    ["Independent",r.independentHits,"#2e7d32"],
+    ["Clumped out",r.totalHits-r.independentHits,"#888"],
+    ["Samples",r.sampleCount,"#1769aa"],
+    ["Chromosomes",Object.keys(r.chromosomeSummary).length,"#555"],
+  ].map(([l,v,c])=>`<div class="metric">
+    <div class="metric-val" style="color:${c}">${v}</div>
+    <div class="metric-lbl">${l}</div>
+  </div>`).join("");
+
+  // Chromosome summary
+  $("chromSummary").innerHTML=`
+    <div style="font-size:.85em;font-weight:600;color:#333;margin-bottom:6px">
+      Independent signals by chromosome:
+    </div>
+    <div class="chrom-grid">
+      ${Object.entries(r.chromosomeSummary)
+        .sort((a,b)=>b[1]-a[1])
+        .map(([c,n])=>{
+          const num=c.match(/GM(\d+)/i)?.[1]||c;
+          return `<span class="chrom-pill">Chr${parseInt(num)||c}: ${n}</span>`;
+        }).join("")}
+    </div>`;
+
+  // Workflow tip
+  const n=r.independentHits;
+  $("workflowTip").innerHTML=`
+    <b>What to do next:</b> You have <b>${n} independent signal${n!==1?"s":""}</b>.
+    ${n===1
+      ? "Run LD Block Analysis on this SNP, then Post-GWAS Analysis using the region SNPs from LD Block."
+      : `Run LD Block Analysis + Post-GWAS Analysis <b>separately</b> for each signal.
+         Each represents a different genomic region affecting your trait.
+         Check if signals on the same chromosome are truly independent
+         by comparing their candidate genes.`}`;
+}
+
+function renderResults(r){
+  $("clumpResults").innerHTML=r.independentSNPs.map((s,i)=>`
+    <div class="clump-item">
+      <div class="clump-lead">
+        <span style="background:#1769aa;color:#fff;padding:3px 8px;
+          border-radius:12px;font-size:.78em;font-weight:700">#${i+1}</span>
+        <span class="clump-lead-snp">${s.snp_id}</span>
+        <span class="clump-pval">p = ${s.pval.toExponential(2)}</span>
+        <span class="clump-chr">${s.chrom.replace("GLYMA.WM82.GNM4.","")}</span>
+        <span class="clump-pos">pos: ${s.pos.toLocaleString()}</span>
+        ${s.ref?`<span style="font-family:monospace;font-size:.85em">
+          REF:<b style="color:#1769aa">${s.ref}</b> ALT:<b style="color:#b71c1c">${s.alt}</b>
+        </span>`:""}
+        ${s.maf!=null?`<span style="font-size:.82em;color:#888">MAF=${s.maf}</span>`:""}
+        <span class="clump-size">${s.clump_size} SNP${s.clump_size!==1?"s":""} in clump</span>
+      </div>
+      ${s.clump_members?.length?`
+        <div class="clump-members">
+          <div class="clump-member-title">
+            Clumped SNPs (r²≥${r.r2Threshold} with lead, removed as redundant):
+          </div>
+          ${s.clump_members.map(m=>`
+            <span class="clump-member">
+              ${m.snp_id}
+              <span class="r2">r²=${m.r2_with_lead}</span>
+              <span style="color:#888">p=${m.pval.toExponential(1)}</span>
+            </span>`).join("")}
+        </div>`:""}
+      <div class="action-btns">
+        <button class="action-btn btn-ld"
+          onclick="goToLD('${s.snp_id}','${s.chrom}')" type="button">
+          → LD Block Analysis
+        </button>
+        <button class="action-btn btn-postgwas"
+          onclick="goToPostGWAS('${s.snp_id}')" type="button">
+          → Post-GWAS Analysis
+        </button>
+        <button class="action-btn btn-copy"
+          onclick="copySnp('${s.snp_id}',this)" type="button">
+          ⎘ Copy SNP ID
+        </button>
+      </div>
+    </div>`).join("");
+}
+
+function renderNextSteps(r){
+  $("nextSteps").innerHTML=`
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+      ${[
+        ["1. LD Block Analysis","For each independent SNP, run LD Block to define the haplotype block and get region SNPs","#1769aa","ld-block.html"],
+        ["2. Post-GWAS Analysis","Use region SNPs from LD Block to compare phenotype distributions between REF and ALT groups","#2e7d32","postgwas-analysis.html"],
+        ["3. Mutation Analysis","For candidate genes identified in Post-GWAS, check for coding variants","#e65100","mutation-analysis.html"],
+      ].map(([title,desc,col,href])=>`
+        <div style="background:#f9fafb;border:1px solid #dfe3e8;border-radius:8px;padding:14px">
+          <div style="font-weight:700;font-size:.9em;color:${col};margin-bottom:6px">${title}</div>
+          <div style="font-size:.82em;color:#555;line-height:1.5;margin-bottom:10px">${desc}</div>
+          <a href="${href}" style="background:${col};color:#fff;padding:5px 12px;
+            border-radius:6px;font-size:.8em;font-weight:600;text-decoration:none">
+            Open →
+          </a>
+        </div>`).join("")}
+    </div>`;
+}
+
+window.goToLD=function(snp,chrom){
+  sessionStorage.setItem("gwas_lead_snp",snp);
+  sessionStorage.setItem("gwas_lead_chrom",chrom);
+  window.location.href="ld-block.html";
+};
+
+window.goToPostGWAS=function(snp){
+  sessionStorage.setItem("ld_lead_snp",snp);
+  window.location.href="postgwas-analysis.html?from=clump";
+};
+
+window.copySnp=function(snp,btn){
+  navigator.clipboard.writeText(snp).then(()=>{
+    btn.textContent="✓ Copied!";
+    setTimeout(()=>btn.textContent="⎘ Copy SNP ID",2000);
+  });
+};
+
+$("clearBtn").onclick=()=>{
+  $("hmpFile").value="";$("gwasFile").value="";
+  hide("statusBox");
+  ["summaryCard","resultsCard","nextCard"].forEach(hide);
+  _r=null;
+};
+</script>
+</body>
+</html>
