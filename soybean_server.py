@@ -20,6 +20,7 @@ GWAS       = "http://127.0.0.1:8765"
 GBS        = "http://127.0.0.1:8788"
 MUTATION   = "http://127.0.0.1:8790"
 POSTGWAS   = "http://127.0.0.1:8791"
+LD_ANALYSIS = "http://127.0.0.1:8792"
 
 GWAS_PATHS    = ("/run-r", "/health", "/editor-code", "/result/")
 GBS_PREFIX    = "/api/gbs/"
@@ -38,6 +39,8 @@ class AtlasHandler(http.server.SimpleHTTPRequestHandler):
             self._proxy(GWAS, self.path)
         elif p.startswith("/api/postgwas/"):
             self._proxy(POSTGWAS, "/" + p[len("/api/postgwas/"):])
+        elif p.startswith("/api/ld/"):
+            self._proxy(LD_ANALYSIS, "/" + p[len("/api/ld/"):])
         elif p.startswith(GBS_PREFIX):
             fwd = "/" + p[len(GBS_PREFIX):]
             self._proxy(GBS, fwd + (self.path[len(p):] if "?" in self.path else ""))
@@ -56,6 +59,8 @@ class AtlasHandler(http.server.SimpleHTTPRequestHandler):
             self._proxy(GWAS, self.path)
         elif p.startswith("/api/postgwas/"):
             self._proxy(POSTGWAS, "/" + p[len("/api/postgwas/"):])
+        elif p.startswith("/api/ld/"):
+            self._proxy(LD_ANALYSIS, "/" + p[len("/api/ld/"):])
         elif p.startswith(GBS_PREFIX):
             fwd = "/" + p[len(GBS_PREFIX):]
             self._proxy(GBS, fwd)

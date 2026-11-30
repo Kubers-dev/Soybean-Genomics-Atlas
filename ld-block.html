@@ -3,467 +3,519 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
-<title>LD Block | Soybean Genomics Atlas</title>
-
-<link rel="stylesheet" href="online-gwas-module/ld-block/ld-block-tab.css">
-
+<title>LD Block Analysis | Soybean Genomics Atlas</title>
 <style>
-* {
-  box-sizing: border-box;
-}
-
-body {
-  font-family: Arial, sans-serif;
-  margin: 0;
-  background: #f5f7fa;
-  color: #222;
-}
-
-.container {
-  max-width: 1200px;
-  margin: auto;
-  padding: 30px 20px 60px;
-}
-
-h1 {
-  margin-bottom: 6px;
-}
-
-.subtitle {
-  color: #666;
-  margin-top: 0;
-}
-
-.card {
-  background: #fff;
-  border: 1px solid #dfe3e8;
-  border-radius: 12px;
-  padding: 22px;
-  margin: 18px 0;
-  box-shadow: 0 2px 8px rgba(0,0,0,.04);
-}
-
-.site-nav {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 25px;
-}
-
-.site-nav a {
-  text-decoration: none;
-  color: #333;
-  padding: 8px 12px;
-  border-radius: 7px;
-  font-weight: 600;
-}
-
-.site-nav a:hover {
-  background: #eef2f5;
-}
-
-.site-nav a.active {
-  background: #2f6f3e;
-  color: #fff;
-}
-
-.required {
-  color: #c62828;
-}
-
-.optional {
-  color: #777;
-  font-weight: normal;
-  font-size: 0.9em;
-}
-
-input[type=file],
-input[type=text],
-input[type=number],
-select {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid #ccc;
-  border-radius: 7px;
-  background: #fff;
-}
-
-label {
-  display: block;
-  font-weight: 600;
-  margin: 14px 0 7px;
-}
-
-button {
-  border: 0;
-  border-radius: 7px;
-  padding: 12px 20px;
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.primary-btn {
-  background: #2f6f3e;
-  color: #fff;
-}
-
-.secondary-btn {
-  background: #e9edf1;
-  color: #222;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.hidden {
-  display: none;
-}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f5f7fa;color:#222;font-size:14px}
+.hdr{background:#1a1a2e;color:#fff;padding:13px 24px;display:flex;justify-content:space-between;align-items:center}
+.hdr h1{font-size:1.2em;font-weight:700}
+.hdr p{font-size:.8em;opacity:.75;margin-top:2px}
+.back{color:#90caf9;text-decoration:none;font-size:.88em}
+.progress-nav{background:#fff;border-bottom:1px solid #e1e5e9;padding:10px 24px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pstep{padding:4px 12px;border-radius:16px;font-size:.8em;font-weight:600;color:#888;border:1px solid #e1e5e9;cursor:pointer;transition:all .2s}
+.pstep.done{background:#e8f4fd;color:#1769aa;border-color:#1769aa}
+.pstep.active{background:#1769aa;color:#fff;border-color:#1769aa}
+.parr{color:#ccc;font-size:.9em}
+.wrap{max-width:1300px;margin:auto;padding:20px 20px 60px}
+.card{background:#fff;border:1px solid #dfe3e8;border-radius:12px;margin:14px 0;overflow:hidden}
+.card-hdr{padding:14px 20px;border-bottom:1px solid #f0f2f5;display:flex;align-items:center;gap:10px}
+.card-hdr h2{font-size:1em;font-weight:700;color:#1a1a2e}
+.card-hdr .desc{font-size:.82em;color:#888;margin-left:auto}
+.snum{width:24px;height:24px;border-radius:50%;background:#e8f4fd;color:#1769aa;font-size:.78em;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card-body{padding:18px 20px}
+.hidden{display:none}
+label{display:block;font-weight:600;font-size:.85em;margin:10px 0 4px;color:#333}
+input[type=file],input[type=text],input[type=number],select{width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:7px;font-size:.88em}
+small{color:#777;font-size:.78em;display:block;margin-top:3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.full{grid-column:1/-1}
+.btn-row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{padding:10px 22px;border:0;border-radius:7px;font-weight:700;cursor:pointer;font-size:.9em;transition:opacity .15s}
+.btn-primary{background:#1769aa;color:#fff}.btn-primary:hover{opacity:.88}.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{background:#f0f4f8;color:#333;border:1px solid #ccc}
+.btn-success{background:#2e7d32;color:#fff}.btn-success:hover{opacity:.88}
+.dl-btn{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;background:#e8f4fd;border:1px solid #1769aa;border-radius:6px;color:#1769aa;font-size:.8em;font-weight:600;cursor:pointer;text-decoration:none;margin:3px}
+.dl-btn:hover{background:#1769aa;color:#fff}
+.status-box{padding:12px 16px;border-radius:8px;font-size:.88em;margin-top:14px}
+.status-info{background:#eef1f4;color:#333}
+.status-ok{background:#e8f7ed;color:#176b35}
+.status-err{background:#ffe8e8;color:#9b111e}
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.metric{background:#f7f9fb;border:1px solid #e1e5e9;border-radius:8px;padding:11px;text-align:center}
+.metric-val{font-size:1.5em;font-weight:700;color:#1a1a2e;line-height:1}
+.metric-lbl{font-size:.72em;color:#777;text-transform:uppercase;letter-spacing:.4px;margin-top:4px}
+/* SNP info bar */
+.snp-bar{background:#f0f4f8;border-radius:7px;padding:9px 14px;font-size:.85em;color:#444;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.snp-bar code{background:#fff;padding:2px 7px;border-radius:4px;font-size:.88em;border:1px solid #dfe3e8}
+/* LD table */
+.tbl-controls{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.tbl-controls input,.tbl-controls select{padding:7px 11px;border:1px solid #ccc;border-radius:6px;font-size:.82em;width:auto}
+.tbl-wrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+table.ld-tbl{width:100%;border-collapse:collapse;font-size:.82em}
+table.ld-tbl th{background:#f0f4f8;padding:8px 10px;text-align:left;border-bottom:2px solid #dfe3e8;white-space:nowrap;position:sticky;top:0;cursor:pointer;user-select:none;font-size:.78em}
+table.ld-tbl th:hover{background:#e1e9f4}
+table.ld-tbl td{padding:7px 10px;border-bottom:1px solid #f5f7fa;vertical-align:middle}
+table.ld-tbl tr.lead-row td{background:#fff8e1;font-weight:600}
+table.ld-tbl tr:hover td{background:#f0f6ff}
+/* r² bar */
+.r2-bar-wrap{display:flex;align-items:center;gap:8px;min-width:140px}
+.r2-bar{height:12px;border-radius:3px;min-width:2px;transition:width .3s}
+.r2-val{font-size:.82em;font-weight:600;min-width:38px}
+/* Region SNPs box */
+.region-box{background:#e8f7ed;border:1px solid #2e7d32;border-radius:8px;padding:14px 16px;margin-top:12px}
+.region-box-title{font-weight:700;font-size:.88em;color:#2e7d32;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.region-snps-str{font-family:monospace;font-size:.82em;background:#fff;padding:10px 12px;border-radius:6px;border:1px solid #c8e6c9;word-break:break-all;color:#1a1a2e;line-height:1.6;margin-bottom:10px}
+/* Heatmap */
+.heatmap-wrap{text-align:center;overflow:auto;max-height:600px;border:1px solid #e1e5e9;border-radius:8px;background:#fafafa}
+.heatmap-wrap img{max-width:100%;height:auto}
+/* Send to PostGWAS button */
+.send-btn{background:#2e7d32;color:#fff;border:0;border-radius:7px;padding:9px 18px;font-weight:700;font-size:.88em;cursor:pointer;display:flex;align-items:center;gap:6px}
+.send-btn:hover{opacity:.88}
+/* Threshold indicator */
+.thresh-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.thresh-badge{padding:3px 10px;border-radius:12px;font-size:.78em;font-weight:600}
+.high-ld{background:#fce8e8;color:#b71c1c}
+.mod-ld{background:#fff3e0;color:#e65100}
+.low-ld{background:#f0f4f8;color:#555}
 </style>
-
 </head>
-
 <body>
 
-<div class="container">
+<div class="hdr">
+  <div><h1>Soybean Genomics Atlas</h1><p>Tennessee State University</p></div>
+  <a class="back" href="index.html">← Atlas Home</a>
+</div>
 
-  <nav class="site-nav" aria-label="Main navigation">
-    <a href="gene-explorer.html">Gene Explorer</a>
-    <a href="gene-expression.html">Gene Expression</a>
-    <a href="phenotype.html">Phenotype &amp; GWAS Analysis</a>
-    <a href="gwas-analysis.html">GWAS Analysis</a>
-    <a href="online-gwas.html">Online GWAS</a>
-    <a href="ld-block.html" class="active">LD Block</a>
-    <a href="candidate-gene.html">Candidate Gene</a>
-    <a href="gbs-variant-analysis.html">GBS Variant Analysis</a>
-  </nav>
+<div class="progress-nav">
+  <span class="pstep active" data-sec="inputCard">Input</span>
+  <span class="parr">→</span>
+  <span class="pstep" data-sec="summaryCard">LD summary</span>
+  <span class="parr">→</span>
+  <span class="pstep" data-sec="tableCard">r² table</span>
+  <span class="parr">→</span>
+  <span class="pstep" data-sec="regionCard">Region SNPs</span>
+  <span class="parr">→</span>
+  <span class="pstep" data-sec="heatmapCard">LD heatmap</span>
+</div>
 
-  <h1>LD Block</h1>
+<div class="wrap">
 
-  <p class="subtitle">
-    Linkage disequilibrium and haplotype-block visualization using
-    LDBlockShow.
-  </p>
-
-  <section
-    id="onlineLdBlockPanel"
-    class="online-tool-panel"
-    aria-labelledby="onlineLdBlockTitle">
-
-    <div class="online-tool-heading">
+<!-- 1. INPUT -->
+<div class="card" id="inputCard">
+  <div class="card-hdr">
+    <span class="snum">1</span>
+    <h2>Input data</h2>
+    <span class="desc">HapMap genotype + lead SNP + window parameters</span>
+  </div>
+  <div class="card-body">
+    <div class="grid2">
+      <div class="full">
+        <label>Genotype file (HapMap format)</label>
+        <input type="file" id="hmpFile" accept=".hmp.txt,.hmp,.txt,.gz">
+        <small>Same .hmp.txt file used for GWAS and Post-GWAS analysis</small>
+        <div style="margin-top:7px">
+          <a href="example_genotype.hmp.txt" download class="dl-btn">⬇ Example genotype</a>
+        </div>
+      </div>
       <div>
-        <h2 id="onlineLdBlockTitle">LD Block Analysis</h2>
-        <p>
-          Upload a VCF file and select a genomic region to generate
-          an LDBlockShow LD visualization.
-        </p>
+        <label>Lead SNP ID</label>
+        <input type="text" id="leadSnp" placeholder="e.g. ss715622645">
+        <small>Top GWAS hit SNP ID — from your GWAS results</small>
       </div>
-
-      <span
-        id="ldblockStatus"
-        class="status-pill status-unknown">
-        Checking software…
-      </span>
-    </div>
-
-    <div class="ldblock-grid">
-
-      <label>
-        VCF / VCF.GZ <span class="required">*</span>
-        <input
-          id="ldVcf"
-          type="file"
-          accept=".vcf,.vcf.gz">
-      </label>
-
-      <label>
-        Chromosome <span class="required">*</span>
-        <input
-          id="ldChromosome"
-          type="number"
-          min="1"
-          max="20"
-          step="1"
-          placeholder="1">
-      </label>
-
-      <label>
-        Start position <span class="required">*</span>
-        <input
-          id="ldStart"
-          type="number"
-          min="1"
-          step="1"
-          placeholder="24000">
-      </label>
-
-      <label>
-        End position <span class="required">*</span>
-        <input
-          id="ldEnd"
-          type="number"
-          min="1"
-          step="1"
-          placeholder="100000">
-      </label>
-
-      <label>
-        LD measure
-        <select id="ldSeleVar">
-          <option value="2" selected>R²</option>
-          <option value="1">D′</option>
-          <option value="3">R² + D′</option>
-          <option value="4">D′ + R²</option>
+      <div>
+        <label>Chromosome</label>
+        <input type="text" id="chrom" placeholder="e.g. GLYMA.WM82.GNM4.GM15">
+        <small>Exact chromosome name as in the HapMap file</small>
+      </div>
+      <div>
+        <label>Window size (kb, each side)</label>
+        <input type="number" id="windowKb" value="500" min="50" max="2000" step="50">
+        <small>Search window around lead SNP (default ±500kb = 1Mb total)</small>
+      </div>
+      <div>
+        <label>r² threshold</label>
+        <select id="r2Thresh">
+          <option value="0.1">0.1 — loose (more SNPs)</option>
+          <option value="0.2" selected>0.2 — moderate</option>
+          <option value="0.3">0.3 — standard</option>
+          <option value="0.6">0.6 — strong LD</option>
+          <option value="0.8">0.8 — very strong LD</option>
         </select>
-      </label>
-
-      <label>
-        MAF filter
-        <input
-          id="ldMaf"
-          type="number"
-          min="0"
-          max="0.5"
-          step="0.01"
-          value="0.05">
-      </label>
-
-      <label>
-        Maximum missingness
-        <input
-          id="ldMiss"
-          type="number"
-          min="0"
-          max="1"
-          step="0.01"
-          value="0.25">
-      </label>
-
-      <label>
-        GWAS P-value file
-        <span class="optional">optional</span>
-        <input
-          id="ldGwas"
-          type="file"
-          accept=".txt,.tsv,.csv,.pvalue">
-      </label>
-
-      <label>
-        GFF3 annotation
-        <span class="optional">optional</span>
-        <input
-          id="ldGff"
-          type="file"
-          accept=".gff,.gff3,.gz">
-      </label>
-
-      <label>
-        GWAS cutline
-        <span class="optional">optional</span>
-        <input
-          id="ldCutline"
-          type="number"
-          min="0"
-          step="0.1"
-          placeholder="7">
-      </label>
-
-      <label class="checkbox-row">
-        <input
-          id="ldShowNum"
-          type="checkbox"
-          checked>
-        Show LD values in heatmap
-      </label>
-
-    </div>
-
-    <div class="ldblock-actions">
-
-      <button
-        id="ldCheckBtn"
-        type="button"
-        class="secondary-btn">
-        Check LDBlockShow
-      </button>
-
-      <button
-        id="ldRunBtn"
-        type="button"
-        class="primary-btn">
-        Run LD Block Analysis
-      </button>
-
-    </div>
-
-    <div
-      id="ldblockMessage"
-      class="ldblock-message"
-      hidden>
-    </div>
-
-    <section class="card ldblock-input-help" aria-labelledby="ldblockInputFormatTitle">
-      <h2 id="ldblockInputFormatTitle">Input File Format</h2>
-
-      <p>
-        Use a genotype VCF file and specify the genomic region to analyze.
-        GWAS and GFF3 files are optional and can be used to add association
-        and gene-annotation information to the LD visualization.
-      </p>
-
-      <h3>1. VCF / VCF.GZ — Required</h3>
-      <p>
-        Upload a standard VCF or VCF.GZ genotype file. The chromosome names
-        in the VCF may use a genome-specific naming convention.
-      </p>
-
-      <p>For example, the uploaded VCF may contain:</p>
-
-      <pre><code>#CHROM  POS      ID           REF  ALT  QUAL  FILTER  INFO  FORMAT  Sample1  Sample2
-18       20050807 ss715628906  G    T    .     PASS    .     GT      0/0      1/1
-18       20053090 ss715628413  T    G    .     PASS    .     GT      0/0      1/1
-18       20056167 ss715630069  G    A    .     PASS    .     GT      0/0      1/1</code></pre>
-
-      <p>
-        <strong>Important:</strong> You do not need to enter the
-        genome-specific chromosome name manually. Enter only the chromosome
-        number in the Chromosome field. The website automatically detects
-        the corresponding chromosome name from the uploaded VCF.
-      </p>
-
-      <p>Example user input:</p>
-
-      <pre><code>Chromosome: 18
-Start position: 19901600
-End position: 20231600</code></pre>
-
-      <p>
-        <a
-          href="data/ld-block/examples/example_ldblock.vcf"
-          download
-          class="secondary-btn">
-          Download Example VCF File
-        </a>
-      </p>
-
-      <h3>2. Genomic Region — Required</h3>
-      <p>
-        Enter the chromosome number and coordinate range separately.
-        Chromosome numbers from 1–20 are supported.
-      </p>
-
-      <p>Example:</p>
-
-      <pre><code>Chromosome: 18
-Start position: 19901600
-End position: 20231600</code></pre>
-
-      <p>
-        Enter only the chromosome number. The website detects the corresponding
-        chromosome name directly from the uploaded VCF, so you do not need to
-        enter a genome-specific chromosome prefix.
-      </p>
-
-      <h3>3. GWAS P-value File — Optional</h3>
-      <p>
-        The GWAS file should contain three tab-separated columns:
-        chromosome, genomic position, and P-value.
-      </p>
-
-      <p>For example, a GWAS file may contain:</p>
-
-      <pre><code>chr18    20050807    4.57837E-07
-chr18    20053090    0.000569568
-chr18    20056167    9.97487E-07
-chr18    20059843    0.000420435</code></pre>
-
-      <p>
-        The chromosome name in the GWAS file does not need to match the VCF
-        chromosome name exactly. Common formats such as <code>18</code>,
-        <code>chr18</code>, <code>Chr18</code>, or a genome-specific
-        chromosome name can be used. The website automatically maps the
-        GWAS chromosome to the corresponding chromosome in the uploaded VCF.
-      </p>
-
-      <p>
-        <a
-          href="data/ld-block/examples/example_ldblock_gwas.txt"
-          download
-          class="secondary-btn">
-          Download Example GWAS File
-        </a>
-      </p>
-
-      <h3>4. GFF3 Annotation — Optional</h3>
-      <p>
-        A standard GFF3 annotation file can be supplied to display gene
-        annotation information for the selected genomic region.
-      </p>
-
-      <pre><code>##gff-version 3
-18  source  gene  20050000  20060000  .  +  .  ID=gene1;Name=ExampleGene1</code></pre>
-
-      <p>
-        <a
-          href="data/ld-block/examples/example_ldblock.gff3"
-          download
-          class="secondary-btn">
-          Download Example GFF3 File
-        </a>
-      </p>
-
-      <h3>Analysis Parameters</h3>
-      <ul>
-        <li><strong>LD measure:</strong> R², D′, or combined visualization.</li>
-        <li><strong>MAF:</strong> minimum minor allele frequency filter.</li>
-        <li><strong>Maximum missingness:</strong> maximum allowed missing genotype proportion.</li>
-        <li><strong>GWAS cutline:</strong> optional threshold for displaying the GWAS significance line.</li>
-        <li><strong>Show LD values:</strong> displays LD values in the visualization when available.</li>
-      </ul>
-
-      <p class="optional">
-        For large datasets, restrict the analysis to a focused genomic region
-        rather than submitting an entire chromosome or genome.
-      </p>
-    </section>
-
-    <div
-      id="ldblockResults"
-      class="ldblock-results"
-      hidden>
-
-      <h3>LD Block Result</h3>
-
-      <div class="ldblock-preview-wrap">
-
-        <img
-          id="ldblockPng"
-          alt="LDBlockShow LD block plot"
-          hidden>
-
-        <iframe
-          id="ldblockSvg"
-          title="LDBlockShow SVG result"
-          hidden>
-        </iframe>
-
+        <small>SNPs with r² ≥ threshold are included as region SNPs</small>
       </div>
-
-      <div
-        id="ldblockDownloads"
-        class="ldblock-downloads">
+      <div>
+        <label>MAF filter</label>
+        <select id="mafFilter">
+          <option value="0.05" selected>0.05 (default)</option>
+          <option value="0.01">0.01 (lenient)</option>
+          <option value="0.10">0.10 (strict)</option>
+        </select>
+        <small>Minor allele frequency filter for LD heatmap</small>
       </div>
-
     </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="runBtn" type="button">Run LD Analysis</button>
+      <button class="btn btn-secondary" id="clearBtn" type="button">Clear</button>
+    </div>
+    <div id="statusBox" class="status-box status-info hidden"></div>
+  </div>
+</div>
 
-  </section>
+<!-- 2. SUMMARY -->
+<div class="card hidden" id="summaryCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">2</span>
+    <h2>LD summary</h2>
+    <span class="desc">Lead SNP and region statistics</span>
+  </div>
+  <div class="card-body">
+    <div class="metrics" id="summaryMetrics"></div>
+    <div class="snp-bar" id="snpBar"></div>
+  </div>
+</div>
+
+<!-- 3. r² TABLE -->
+<div class="card hidden" id="tableCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">3</span>
+    <h2>r² table</h2>
+    <span class="desc">All SNPs in region ranked by LD with lead SNP</span>
+  </div>
+  <div class="card-body">
+    <div class="tbl-controls">
+      <input type="text" id="snpSearch" placeholder="Search SNP ID…" style="width:160px">
+      <select id="ldFilter" style="width:180px">
+        <option value="">All SNPs</option>
+        <option value="high">High LD (r²≥0.6)</option>
+        <option value="mod">Moderate LD (r²≥0.3)</option>
+        <option value="above">Above threshold</option>
+      </select>
+      <span style="font-size:.8em;color:#888;margin-left:4px" id="tblCount"></span>
+      <button class="dl-btn" onclick="dlLDcsv()" type="button" style="margin-left:auto">⬇ Download CSV</button>
+    </div>
+    <div class="tbl-wrap">
+      <table class="ld-tbl">
+        <thead><tr>
+          <th onclick="sortTbl('snp_id')">SNP ID ↕</th>
+          <th onclick="sortTbl('pos')">Position ↕</th>
+          <th>REF</th><th>ALT</th>
+          <th onclick="sortTbl('r2')">r² ↕</th>
+          <th>LD strength</th>
+          <th onclick="sortTbl('maf')">MAF ↕</th>
+        </tr></thead>
+        <tbody id="ldTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 4. REGION SNPs -->
+<div class="card hidden" id="regionCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f7ed;color:#2e7d32">4</span>
+    <h2>Region SNPs for Post-GWAS</h2>
+    <span class="desc">SNPs in LD with lead SNP — ready to paste into Post-GWAS Analysis</span>
+  </div>
+  <div class="card-body">
+    <div class="thresh-row" id="threshRow"></div>
+    <div class="region-box">
+      <div class="region-box-title">
+        ✓ Region SNPs (paste into Post-GWAS Analysis → Region SNPs field)
+      </div>
+      <div class="region-snps-str" id="regionSnpsStr"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="dl-btn" onclick="copyRegionSnps()" type="button" id="copyBtn">⎘ Copy to clipboard</button>
+        <button class="send-btn" onclick="goToPostGWAS()" type="button">
+          → Open Post-GWAS Analysis with these SNPs
+        </button>
+      </div>
+    </div>
+    <div style="margin-top:12px;padding:10px 14px;background:#f0f4f8;border-radius:7px;font-size:.82em;color:#555;line-height:1.6">
+      <b>How to use:</b> Copy the SNP list above → go to 
+      <a href="postgwas-analysis.html" style="color:#1769aa">Post-GWAS Analysis</a> → 
+      paste into the <b>Region SNPs</b> field → run analysis to get haplotypes 
+      built from these LD-defined SNPs.
+    </div>
+  </div>
+</div>
+
+<!-- 5. HEATMAP -->
+<div class="card hidden" id="heatmapCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">5</span>
+    <h2>LD heatmap</h2>
+    <span class="desc">r² pairwise matrix for the region (LDBlockShow)</span>
+  </div>
+  <div class="card-body">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <a id="dlPng" class="dl-btn" download="ld_heatmap.png">⬇ Download PNG</a>
+      <a id="dlSvg" class="dl-btn" download="ld_heatmap.svg">⬇ Download SVG</a>
+    </div>
+    <div class="heatmap-wrap">
+      <img id="heatmapImg" src="" alt="LD heatmap" style="max-width:100%">
+    </div>
+  </div>
+</div>
 
 </div>
 
-<script src="online-gwas-module/ld-block/ld-block-tab.js?v=20260928"></script>
+<script>
+const API="/api/ld";
+const $=id=>document.getElementById(id);
+let _r=null, _sortField="r2", _sortAsc=false;
 
+function show(id){$(id).classList.remove("hidden")}
+function hide(id){$(id).classList.add("hidden")}
+function fmt2(v){return v==null?"—":Number(v).toFixed(4)}
+
+// Progress nav
+document.querySelectorAll(".pstep").forEach(el=>{
+  el.onclick=()=>{
+    const t=$(el.dataset.sec);
+    if(t&&!t.classList.contains("hidden"))
+      t.scrollIntoView({behavior:"smooth",block:"start"});
+  };
+});
+function activateStep(secId){
+  const steps=["inputCard","summaryCard","tableCard","regionCard","heatmapCard"];
+  const idx=steps.indexOf(secId);
+  document.querySelectorAll(".pstep").forEach((el,i)=>{
+    el.classList.remove("active","done");
+    if(i<idx) el.classList.add("done");
+    else if(i===idx) el.classList.add("active");
+  });
+}
+
+function setStatus(msg,type="info"){
+  const el=$("statusBox");
+  el.textContent=msg; el.className="status-box status-"+type;
+  show("statusBox");
+}
+
+// r² color
+function r2Color(r2){
+  if(r2==null) return "#ccc";
+  if(r2>=0.8) return "#b71c1c";
+  if(r2>=0.6) return "#e65100";
+  if(r2>=0.3) return "#f9a825";
+  if(r2>=0.1) return "#1769aa";
+  return "#bbb";
+}
+function r2Label(r2){
+  if(r2==null) return "";
+  if(r2>=0.8) return '<span class="thresh-badge high-ld">High LD</span>';
+  if(r2>=0.6) return '<span class="thresh-badge high-ld">High LD</span>';
+  if(r2>=0.3) return '<span class="thresh-badge mod-ld">Moderate</span>';
+  if(r2>=0.1) return '<span class="thresh-badge low-ld">Low LD</span>';
+  return '<span class="thresh-badge low-ld">Negligible</span>';
+}
+
+// ── Run analysis ──────────────────────────────────────────
+$("runBtn").onclick=async()=>{
+  const hmpF=$("hmpFile").files[0];
+  const lead=$("leadSnp").value.trim();
+  const chrom=$("chrom").value.trim();
+  const win=$("windowKb").value;
+  const r2=$("r2Thresh").value;
+  const maf=$("mafFilter").value;
+
+  if(!hmpF){setStatus("Upload a HapMap genotype file.","err");return;}
+  if(!lead){setStatus("Enter a lead SNP ID.","err");return;}
+  if(!chrom){setStatus("Enter the chromosome name.","err");return;}
+
+  ["summaryCard","tableCard","regionCard","heatmapCard"].forEach(hide);
+  $("runBtn").disabled=true;
+  setStatus("Running LD analysis… converting HapMap → VCF → computing r² → generating heatmap. This may take 30–60 seconds.");
+
+  try{
+    const form=new FormData();
+    form.append("hmp_file",hmpF);
+    form.append("lead_snp",lead);
+    form.append("chrom",chrom);
+    form.append("window_kb",win);
+    form.append("r2_threshold",r2);
+    form.append("maf",maf);
+
+    const resp=await fetch(API+"/analyze",{method:"POST",body:form});
+    const data=await resp.json();
+    if(!resp.ok||data.error) throw new Error(data.error||"Analysis failed");
+
+    _r=data;
+    setStatus(`Analysis complete — ${data.snpCount} SNPs in region · ${data.regionSnps.length} SNPs with r²≥${r2} · LD heatmap generated.`,"ok");
+    renderAll(data);
+  }catch(e){
+    setStatus("Error: "+e.message,"err");
+  }finally{
+    $("runBtn").disabled=false;
+  }
+};
+
+function renderAll(r){
+  renderSummary(r);
+  buildTable();
+  renderRegion(r);
+  renderHeatmap(r);
+  show("summaryCard");show("tableCard");show("regionCard");show("heatmapCard");
+  activateStep("summaryCard");
+  $("summaryCard").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function renderSummary(r){
+  const thresh=parseFloat($("r2Thresh").value);
+  $("summaryMetrics").innerHTML=[
+    ["SNPs in region",r.snpCount,"#1a1a2e"],
+    ["Samples",r.sampleCount,"#1769aa"],
+    ["Window (kb)",r.windowKb*2,"#555"],
+    [`r²≥${thresh}`,r.regionSnps.length,"#2e7d32"],
+    ["Max r²",r.ldResults[1]?.r2?.toFixed(3)||"—","#b71c1c"],
+  ].map(([l,v,c])=>`<div class="metric">
+    <div class="metric-val" style="color:${c}">${v}</div>
+    <div class="metric-lbl">${l}</div>
+  </div>`).join("");
+
+  $("snpBar").innerHTML=`
+    <span>Lead SNP: <code>${r.leadSnp}</code></span>
+    <span>Chr: <b>${r.chrom}</b></span>
+    <span>Position: <b>${r.leadPos.toLocaleString()}</b></span>
+    <span>Region: <b>${r.start.toLocaleString()} – ${r.end.toLocaleString()}</b></span>
+    <span>VCF chr label: <code>${r.vcfChrom}</code></span>`;
+}
+
+window.sortTbl=function(field){
+  if(_sortField===field) _sortAsc=!_sortAsc;
+  else{_sortField=field;_sortAsc=field==="snp_id"||field==="pos";}
+  buildTable();
+};
+
+function buildTable(){
+  if(!_r) return;
+  const q=$("snpSearch").value.toLowerCase();
+  const ldf=$("ldFilter").value;
+  const thresh=parseFloat($("r2Thresh").value);
+
+  let rows=[..._r.ldResults].filter(s=>{
+    if(q&&!s.snp_id.toLowerCase().includes(q)) return false;
+    if(ldf==="high") return (s.r2||0)>=0.6;
+    if(ldf==="mod")  return (s.r2||0)>=0.3;
+    if(ldf==="above") return (s.r2||0)>=thresh;
+    return true;
+  });
+
+  rows.sort((a,b)=>{
+    const va=a[_sortField]??(_sortAsc?Infinity:-Infinity);
+    const vb=b[_sortField]??(_sortAsc?Infinity:-Infinity);
+    return _sortAsc?(va>vb?1:-1):(va<vb?1:-1);
+  });
+
+  $("tblCount").textContent=`${rows.length} SNPs`;
+  $("ldTbody").innerHTML=rows.map(s=>{
+    const r2=s.r2??0;
+    const col=r2Color(r2);
+    const pct=Math.round(r2*100);
+    const isLead=s.is_lead;
+    return `<tr class="${isLead?"lead-row":""}">
+      <td style="font-family:monospace;font-size:.82em">
+        ${isLead?'<span style="background:#fff3cd;padding:1px 5px;border-radius:3px;font-size:.75em;margin-right:4px">LEAD</span>':''}
+        ${s.snp_id}
+      </td>
+      <td style="text-align:right">${s.pos.toLocaleString()}</td>
+      <td>${s.ref}</td><td>${s.alt}</td>
+      <td>
+        <div class="r2-bar-wrap">
+          <div class="r2-bar" style="width:${pct*1.2}px;background:${col}"></div>
+          <span class="r2-val" style="color:${col}">${s.r2!=null?s.r2.toFixed(3):"—"}</span>
+        </div>
+      </td>
+      <td>${r2Label(r2)}</td>
+      <td style="text-align:right">${s.maf!=null?s.maf.toFixed(3):"—"}</td>
+    </tr>`;
+  }).join("");
+}
+
+$("snpSearch").oninput=buildTable;
+$("ldFilter").onchange=buildTable;
+
+function renderRegion(r){
+  const thresh=parseFloat($("r2Thresh").value);
+  const high=r.ldResults.filter(s=>(s.r2||0)>=0.6&&!s.is_lead).length;
+  const mod=r.ldResults.filter(s=>(s.r2||0)>=0.3&&(s.r2||0)<0.6&&!s.is_lead).length;
+  const low=r.ldResults.filter(s=>(s.r2||0)>=0.1&&(s.r2||0)<0.3&&!s.is_lead).length;
+  const neg=r.ldResults.filter(s=>(s.r2||0)<0.1&&!s.is_lead).length;
+  const above=r.ldResults.filter(s=>(s.r2||0)>=thresh&&!s.is_lead).length;
+
+  $("threshRow").innerHTML=`
+    <span style="font-size:.85em;color:#555">LD with lead SNP (excluding lead):</span>
+    <span class="thresh-badge high-ld">r²≥0.6: ${high}</span>
+    <span class="thresh-badge mod-ld">0.3–0.6: ${mod}</span>
+    <span class="thresh-badge low-ld">0.1–0.3: ${low}</span>
+    <span class="thresh-badge" style="background:#f0f4f8;color:#888">&lt;0.1: ${neg}</span>
+    <span style="font-size:.82em;color:#2e7d32;margin-left:8px">▶ ${above} SNP${above!==1?"s":""} above r²≥${thresh} threshold (included as region SNPs)</span>`;
+
+  $("regionSnpsStr").textContent=r.regionSnps.join(",");
+}
+
+function renderHeatmap(r){
+  const base=window.location.origin;
+  if(r.files?.png){
+    $("heatmapImg").src=r.files.png;
+    $("dlPng").href=r.files.png;
+  }
+  if(r.files?.svg){
+    $("dlSvg").href=r.files.svg;
+  } else {
+    $("dlSvg").style.display="none";
+  }
+}
+
+window.copyRegionSnps=function(){
+  const txt=$("regionSnpsStr").textContent;
+  navigator.clipboard.writeText(txt).then(()=>{
+    const btn=$("copyBtn");
+    btn.textContent="✓ Copied!";
+    setTimeout(()=>btn.textContent="⎘ Copy to clipboard",2000);
+  });
+};
+
+window.goToPostGWAS=function(){
+  const snps=$("regionSnpsStr").textContent;
+  const lead=$("leadSnp").value.trim();
+  // Store in sessionStorage for Post-GWAS to pick up
+  sessionStorage.setItem("ld_region_snps",snps);
+  sessionStorage.setItem("ld_lead_snp",lead);
+  window.location.href="postgwas-analysis.html?from=ld";
+};
+
+window.dlLDcsv=function(){
+  if(!_r) return;
+  const h="SNP_ID,Position,REF,ALT,r2,MAF,LD_strength,Is_lead";
+  const rows=_r.ldResults.map(s=>[
+    s.snp_id,s.pos,s.ref,s.alt,
+    s.r2??"",s.maf??"",
+    s.r2>=0.6?"High":s.r2>=0.3?"Moderate":s.r2>=0.1?"Low":"Negligible",
+    s.is_lead?"Yes":"No"
+  ].join(","));
+  const url=URL.createObjectURL(new Blob([[h,...rows].join("\n")],{type:"text/csv"}));
+  const a=Object.assign(document.createElement("a"),{href:url,download:`ld_${_r.leadSnp}.csv`});
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+};
+
+$("clearBtn").onclick=()=>{
+  $("hmpFile").value="";$("leadSnp").value="";$("chrom").value="";
+  hide("statusBox");
+  ["summaryCard","tableCard","regionCard","heatmapCard"].forEach(hide);
+  _r=null; activateStep("inputCard");
+};
+
+// Auto-fill from sessionStorage if coming from GWAS results
+window.addEventListener("load",()=>{
+  const lead=sessionStorage.getItem("gwas_lead_snp");
+  const chrom=sessionStorage.getItem("gwas_lead_chrom");
+  if(lead) $("leadSnp").value=lead;
+  if(chrom) $("chrom").value=chrom;
+});
+</script>
 </body>
 </html>
