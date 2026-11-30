@@ -175,6 +175,13 @@ tr:hover td{background:#fafbfc}
   <div id="status" class="status hidden"></div>
 </div>
 
+<!-- Section 2: Gene Info -->
+<div class="card hidden" id="geneInfoCard">
+  <h2>2. Candidate gene</h2>
+  <div id="geneInfoBox"></div>
+  <div id="geneDiagram" class="hidden"></div>
+</div>
+
 <!-- Section 3: Summary -->
 <div class="card hidden" id="summaryCard">
   <h2>3. Analysis Summary</h2>
@@ -194,7 +201,7 @@ tr:hover td{background:#fafbfc}
     <table>
       <thead><tr>
         <th>SNP ID</th><th>Position</th><th>REF</th><th>ALT</th>
-        <th>Consequence</th><th>Gene</th><th>Protein Change</th>
+        <th>Location</th><th>Consequence</th><th>Gene</th><th>Protein Change</th>
         <th>AA Position</th><th>Allele Freq</th><th>Carriers</th><th>Rarity</th>
       </tr></thead>
       <tbody id="variantBody"></tbody>
