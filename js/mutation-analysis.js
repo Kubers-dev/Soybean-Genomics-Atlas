@@ -208,8 +208,16 @@ function render(r){
 
   // ── Section 4: Variant Table ──
   $("variantBody").innerHTML=r.variants.map(v=>`
-    <tr>
-      <td style="font-family:monospace;font-size:.82em">${v.snp_id}</td>
+    <tr style="cursor:${v.consequenceRank>=1?'pointer':'default'}"
+      onclick="${v.consequenceRank>=1?`showAA('${v.snp_id}')`:''}">
+      <td style="font-family:monospace;font-size:.82em">
+        ${v.consequenceRank>=1
+          ?`<span style="text-decoration:underline;color:#1769aa;cursor:pointer"
+              onclick="event.stopPropagation();showAA('${v.snp_id}')">${v.snp_id}</span>
+            <span style="font-size:.7em;background:#e8f4fd;color:#1769aa;
+              padding:1px 5px;border-radius:3px;margin-left:4px">View AA</span>`
+          :v.snp_id}
+      </td>
       <td style="font-family:monospace">${v.pos.toLocaleString()}</td>
       <td style="font-family:monospace;color:#1565c0;font-weight:600">${v.ref}</td>
       <td style="font-family:monospace;color:#b71c1c;font-weight:600">${v.alt}</td>
@@ -396,7 +404,138 @@ function renderHeatmap(r){
   show($("heatmapCard"));
 }
 
+/* ── Amino acid viewer ── */
+function renderAAViewer(variant, gene){
+  const modal = document.getElementById("aaModal");
+  if(!modal) return;
+
+  // Get all carriers vs non-carriers
+  const carriers = new Set(variant.carriers.map(c=>c.accession));
+  const allAcc = _result?.samples || [];
+
+  // Build protein position visualization
+  const hasProtein = variant.refCodon && variant.altCodon;
+  const aaPos = variant.aaPos;
+  const refAA = variant.refCodon ? CODON_AA[variant.refCodon] : null;
+  const altAA = variant.altCodon ? CODON_AA[variant.altCodon] : null;
+
+  modal.innerHTML = `
+    <div style="background:#fff;border-radius:12px;border:1px solid #dfe3e8;
+      max-width:700px;margin:40px auto;padding:24px;position:relative">
+      <button onclick="document.getElementById('aaModal').classList.add('hidden')"
+        style="position:absolute;top:12px;right:16px;background:none;border:none;
+        font-size:1.4em;cursor:pointer;color:#888">×</button>
+      <h3 style="margin:0 0 16px;color:#1a1a2e;font-size:1.05em">
+        Amino acid effect — ${variant.snp_id}
+      </h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div style="background:#e8f4fd;border-radius:8px;padding:12px;text-align:center">
+          <div style="font-size:.78em;color:#1769aa;font-weight:600;margin-bottom:4px">REF allele (${variant.ref})</div>
+          <div style="font-family:monospace;font-size:1.3em;font-weight:700;color:#1565c0">
+            ${variant.refCodon||"—"}
+          </div>
+          <div style="font-size:1.6em;font-weight:700;color:#1a1a2e;margin:4px 0">
+            ${refAA||"—"}
+          </div>
+          <div style="font-size:.82em;color:#555">${getAAName(refAA)}</div>
+          <div style="margin-top:8px;font-size:.8em;color:#888">
+            ${_result.sampleCount - variant.carrierCount} accessions
+          </div>
+        </div>
+        <div style="background:${variant.consequence==='missense'?'#fce8e8':variant.consequence==='synonymous'?'#e8f7ed':'#f9f9f9'};
+          border-radius:8px;padding:12px;text-align:center">
+          <div style="font-size:.78em;color:#b71c1c;font-weight:600;margin-bottom:4px">ALT allele (${variant.alt})</div>
+          <div style="font-family:monospace;font-size:1.3em;font-weight:700;color:#b71c1c">
+            ${variant.altCodon||"—"}
+          </div>
+          <div style="font-size:1.6em;font-weight:700;color:#1a1a2e;margin:4px 0">
+            ${altAA||"—"}
+          </div>
+          <div style="font-size:.82em;color:#555">${getAAName(altAA)}</div>
+          <div style="margin-top:8px;font-size:.8em;color:#888">
+            ${variant.carrierCount} accessions
+          </div>
+        </div>
+      </div>
+
+      <div style="background:#f9fafb;border-radius:8px;padding:12px;margin-bottom:16px">
+        <div style="font-size:.85em;color:#333;margin-bottom:6px">
+          <b>Effect:</b> ${consBadge(variant.consequence)}
+          ${aaPos?`&nbsp; <b>Position:</b> AA ${aaPos}`:""}
+          ${variant.proteinChange?`&nbsp; <b>Change:</b> <code style="background:#f0f4f8;padding:2px 6px;border-radius:4px">${variant.proteinChange}</code>`:""}
+        </div>
+        <div style="font-size:.82em;color:#555;line-height:1.6">
+          ${variant.consequence==='missense'
+            ?`This non-synonymous substitution changes amino acid <b>${refAA}</b> (${getAAName(refAA)}) 
+              to <b>${altAA}</b> (${getAAName(altAA)}) at position ${aaPos} of the protein.
+              Carried by <b>${variant.carrierCount}</b> of ${_result.sampleCount} accessions (${(variant.alleleFrequency*100).toFixed(1)}% frequency).`
+            :variant.consequence==='synonymous'
+            ?`This synonymous substitution does not change the amino acid at position ${aaPos} 
+              (both codons encode <b>${refAA}</b> — ${getAAName(refAA)}). No protein sequence change.`
+            :variant.consequence==='stop_gained'
+            ?`This variant introduces a premature stop codon at position ${aaPos}, 
+              truncating the protein. High functional impact.`
+            :`This variant is in the ${variant._location||"non-coding"} region 
+              and does not directly alter protein sequence.`}
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:.85em;font-weight:600;color:#333;margin-bottom:8px">
+          Accessions carrying the ALT allele (${variant.carrierCount}):
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;max-height:150px;overflow-y:auto">
+          ${variant.carriers.map(c=>`
+            <span style="background:#fce8e8;color:#b71c1c;padding:2px 7px;
+              border-radius:4px;font-size:.78em;font-family:monospace">
+              ${c.accession}
+              <span style="color:#888;font-size:.85em">(${c.zygosity==='homozygous_alt'?'HOM':'HET'})</span>
+            </span>`).join("")}
+        </div>
+      </div>
+    </div>`;
+  modal.classList.remove("hidden");
+}
+
+const CODON_AA = {
+  "TTT":"F","TTC":"F","TTA":"L","TTG":"L",
+  "TCT":"S","TCC":"S","TCA":"S","TCG":"S",
+  "TAT":"Y","TAC":"Y","TAA":"*","TAG":"*",
+  "TGT":"C","TGC":"C","TGA":"*","TGG":"W",
+  "CTT":"L","CTC":"L","CTA":"L","CTG":"L",
+  "CCT":"P","CCC":"P","CCA":"P","CCG":"P",
+  "CAT":"H","CAC":"H","CAA":"Q","CAG":"Q",
+  "CGT":"R","CGC":"R","CGA":"R","CGG":"R",
+  "ATT":"I","ATC":"I","ATA":"I","ATG":"M",
+  "ACT":"T","ACC":"T","ACA":"T","ACG":"T",
+  "AAT":"N","AAC":"N","AAA":"K","AAG":"K",
+  "AGT":"S","AGC":"S","AGA":"R","AGG":"R",
+  "GTT":"V","GTC":"V","GTA":"V","GTG":"V",
+  "GCT":"A","GCC":"A","GCA":"A","GCG":"A",
+  "GAT":"D","GAC":"D","GAA":"E","GAG":"E",
+  "GGT":"G","GGC":"G","GGA":"G","GGG":"G",
+};
+
+const AA_NAMES = {
+  "A":"Alanine","R":"Arginine","N":"Asparagine","D":"Aspartate",
+  "C":"Cysteine","Q":"Glutamine","E":"Glutamate","G":"Glycine",
+  "H":"Histidine","I":"Isoleucine","L":"Leucine","K":"Lysine",
+  "M":"Methionine","F":"Phenylalanine","P":"Proline","S":"Serine",
+  "T":"Threonine","W":"Tryptophan","Y":"Tyrosine","V":"Valine",
+  "*":"Stop codon"
+};
+
+function getAAName(aa){ return AA_NAMES[aa]||"Unknown"; }
+
 /* ── Downloads ── */
+window.showAA=function(snpId){
+  if(!_result) return;
+  const v=_result.variants.find(x=>x.snp_id===snpId);
+  if(!v) return;
+  const gene=_result.annotatedGenes?.[0]||null;
+  renderAAViewer(v,gene);
+};
+
 window.downloadVariantCSV=function(){
   if(!_result) return;
   const hdr="SNP_ID,Chrom,Position,REF,ALT,Location,Consequence,Gene,Protein_Change,AF,Carriers,Rarity";
