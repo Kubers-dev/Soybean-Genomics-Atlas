@@ -97,6 +97,8 @@ table.ld-tbl tr:hover td{background:#f0f6ff}
   <span class="parr">→</span>
   <span class="pstep" data-sec="regionCard">Region SNPs</span>
   <span class="parr">→</span>
+  <span class="pstep" data-sec="decayCard">LD decay</span>
+  <span class="parr">→</span>
   <span class="pstep" data-sec="heatmapCard">LD heatmap</span>
 </div>
 
@@ -241,7 +243,28 @@ table.ld-tbl tr:hover td{background:#f0f6ff}
   </div>
 </div>
 
-<!-- 5. HEATMAP -->
+<!-- 5. LD DECAY -->
+<div class="card hidden" id="decayCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">5</span>
+    <h2>LD decay plot</h2>
+    <span class="desc">r² vs physical distance from lead SNP (Rafalski 2010)</span>
+  </div>
+  <div class="card-body">
+    <div style="font-size:.82em;color:#888;margin-bottom:10px" id="decayInfo"></div>
+    <div style="position:relative;height:280px;width:100%">
+      <canvas id="decayChart"></canvas>
+    </div>
+    <div style="margin-top:10px;padding:10px 14px;background:#f0f4f8;border-radius:7px;
+      font-size:.82em;color:#555;line-height:1.6">
+      <b>Interpretation:</b> The x-intercept where r² drops below 0.1 defines the
+      LD decay distance for this population. In soybean diversity panels, LD typically
+      decays within 50–200kb (Rafalski 2010; Flint-Garcia et al. 2003).
+    </div>
+  </div>
+</div>
+
+<!-- 6. HEATMAP -->
 <div class="card hidden" id="heatmapCard">
   <div class="card-hdr">
     <span class="snum" style="background:#e8f4fd;color:#1769aa">5</span>
@@ -279,7 +302,7 @@ document.querySelectorAll(".pstep").forEach(el=>{
   };
 });
 function activateStep(secId){
-  const steps=["inputCard","summaryCard","tableCard","regionCard","heatmapCard"];
+  const steps=["inputCard","summaryCard","tableCard","regionCard","decayCard","heatmapCard"];
   const idx=steps.indexOf(secId);
   document.querySelectorAll(".pstep").forEach((el,i)=>{
     el.classList.remove("active","done");
@@ -356,8 +379,10 @@ function renderAll(r){
   renderSummary(r);
   buildTable();
   renderRegion(r);
+  renderDecay(r);
   renderHeatmap(r);
-  show("summaryCard");show("tableCard");show("regionCard");show("heatmapCard");
+  show("summaryCard");show("tableCard");show("regionCard");
+  show("decayCard");show("heatmapCard");
   activateStep("summaryCard");
   $("summaryCard").scrollIntoView({behavior:"smooth",block:"start"});
 }
@@ -501,6 +526,72 @@ window.dlLDcsv=function(){
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),3000);
 };
+
+let _decayChart=null;
+function renderDecay(r){
+  if(!r.ldDecay||!r.ldDecay.length) return;
+  const thresh=parseFloat($("r2Thresh").value);
+
+  // LD decay distance (where r² drops below 0.1)
+  const sorted=[...r.ldDecay].sort((a,b)=>a.dist_kb-b.dist_kb);
+  let decayDist=null;
+  for(let i=0;i<sorted.length-1;i++){
+    if(sorted[i].r2>=0.1&&sorted[i+1].r2<0.1){
+      decayDist=((sorted[i].dist_kb+sorted[i+1].dist_kb)/2).toFixed(0);
+      break;
+    }
+  }
+  const maxR2=Math.max(...r.ldDecay.map(d=>d.r2||0));
+
+  $("decayInfo").innerHTML=`
+    <b>${r.ldDecay.length}</b> SNPs plotted &nbsp;|&nbsp;
+    Max r² with neighbors: <b style="color:#b71c1c">${maxR2.toFixed(3)}</b> &nbsp;|&nbsp;
+    ${decayDist?`LD decay distance (r²&lt;0.1): <b style="color:#2e7d32">~${decayDist} kb</b>`
+    :"r² stays below 0.1 across entire region — lead SNP has independent signal"}
+    &nbsp;|&nbsp; GWAS SNPs loaded: <b>${r.gwasSnpsLoaded||0}</b>
+    &nbsp;|&nbsp; Gene track: <b>${r.geneTrackLoaded?"yes":"no"}</b>`;
+
+  if(_decayChart){_decayChart.destroy();}
+  const canvas=$("decayChart");
+  const ctx=canvas.getContext("2d");
+
+  // Data points
+  const pts=r.ldDecay.map(d=>({x:d.dist_kb,y:d.r2||0}));
+
+  _decayChart=new Chart(ctx,{
+    type:"scatter",
+    data:{datasets:[
+      {label:"r² vs distance",data:pts,
+       backgroundColor:"#1769aa60",borderColor:"#1769aa",
+       pointRadius:4,pointHoverRadius:6,borderWidth:0.5},
+      {label:"r²=0.1 threshold",
+       data:[{x:0,y:0.1},{x:Math.max(...r.ldDecay.map(d=>d.dist_kb)),y:0.1}],
+       type:"line",borderColor:"#b71c1c",borderWidth:1.5,
+       borderDash:[6,4],pointRadius:0,label:"r²=0.1"},
+      {label:"r²=0.3",
+       data:[{x:0,y:0.3},{x:Math.max(...r.ldDecay.map(d=>d.dist_kb)),y:0.3}],
+       type:"line",borderColor:"#f9a825",borderWidth:1,
+       borderDash:[4,4],pointRadius:0},
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:true,position:"top",
+          labels:{font:{size:11},boxWidth:14,padding:12}},
+        tooltip:{callbacks:{
+          label:c=>`${c.dataset.label}: r²=${c.parsed.y?.toFixed(3)} dist=${c.parsed.x?.toFixed(0)}kb`
+        }}
+      },
+      scales:{
+        x:{title:{display:true,text:"Distance from lead SNP (kb)",font:{size:11}},
+           min:0,ticks:{font:{size:10}}},
+        y:{title:{display:true,text:"r²",font:{size:11}},
+           min:0,max:1.05,ticks:{font:{size:10},
+           callback:v=>v.toFixed(1)}}
+      }
+    }
+  });
+}
 
 $("clearBtn").onclick=()=>{
   $("hmpFile").value="";$("leadSnp").value="";$("chrom").value="";

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """
-Soybean Genomics Atlas — LD Analysis API
-Port 8792
+Soybean Genomics Atlas — LD Analysis API  port 8792
 Input:  HapMap + lead SNP + window + r² threshold
-Output: r² table + LD heatmap (LDBlockShow) + region SNPs for Post-GWAS
+Output: r² table + LD decay + LDBlockShow heatmap (with GWAS + gene track)
 """
-import gzip, json, math, os, shutil, subprocess, tempfile, uuid
+import csv, gzip, glob, json, math, os, shutil, subprocess, uuid
 from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
@@ -13,28 +12,28 @@ from flask_cors import CORS
 app     = Flask(__name__)
 CORS(app)
 
-LDBLOCK = Path("/mnt/g/soybean_atlas/LD_Block_Server/bin/LDBlockShow")
-SHOWSVG = Path("/mnt/g/soybean_atlas/LD_Block_Server/bin/ShowLDSVG")
-RSVG    = Path("/usr/bin/rsvg-convert")
-RUNS    = Path("/tmp/ld_runs")
+LDBLOCK  = Path("/mnt/g/soybean_atlas/LD_Block_Server/bin/LDBlockShow")
+SHOWSVG  = Path("/mnt/g/soybean_atlas/LD_Block_Server/bin/ShowLDSVG")
+RSVG     = Path("/usr/bin/rsvg-convert")
+RUNS     = Path("/tmp/ld_runs")
+GWAS_DIR = Path("/mnt/g/soybean_atlas/WEBSITE/Soybean-Genomics-Atlas/gwas_runs")
+GFF_A6   = Path("/mnt/g/soybean_atlas/WEBSITE/Soybean-Genomics-Atlas/data/a6/glyma.Wm82.gnm6.ann1.PKSW.gene_models_main.gff3.gz")
 RUNS.mkdir(parents=True, exist_ok=True)
 
 @app.get("/health")
 def health():
-    return jsonify({"status":"ok",
-        "LDBlockShow": LDBLOCK.exists(),
-        "rsvg": RSVG.exists()})
+    return jsonify({"status":"ok","LDBlockShow":LDBLOCK.exists(),"rsvg":RSVG.exists()})
 
 # ── Genotype parsing ─────────────────────────────────────────
 def parse_gt(gt, ref, alt):
-    g = gt.upper().strip()
+    g=gt.upper().strip()
     if not g or "N" in g or g in ("--",""): return None
     a1=g[0]; a2=g[1] if len(g)>1 else g[0]
     n_alt=sum(1 for x in [a1,a2] if x==alt.upper())
     n_ref=sum(1 for x in [a1,a2] if x==ref.upper())
     return n_alt if n_alt+n_ref==2 else None
 
-def calc_r2(x, y):
+def calc_r2(x,y):
     pairs=[(a,b) for a,b in zip(x,y) if a is not None and b is not None]
     n=len(pairs)
     if n<10: return None
@@ -44,30 +43,25 @@ def calc_r2(x, y):
     dx=math.sqrt(sum((a-mx)**2 for a in xs))
     dy=math.sqrt(sum((b-my)**2 for b in ys))
     if dx==0 or dy==0: return None
-    r=num/(dx*dy)
-    return round(r*r,4)
+    return round((num/(dx*dy))**2, 4)
 
-# ── HapMap → VCF conversion ─────────────────────────────────
-def hmp_to_vcf(hmp_path, chrom, start, end, out_vcf, chrom_label="GM"):
+# ── HapMap → VCF ────────────────────────────────────────────
+def hmp_to_vcf(hmp_path, chrom, start, end, out_vcf):
+    import re
     samples=[]; variants=[]
     opener=gzip.open if str(hmp_path).endswith(".gz") else open
     with opener(hmp_path,"rt") as f:
         for line in f:
             cols=line.rstrip("\n").split("\t")
-            if cols[0]=="rs#":
-                samples=cols[11:]; continue
+            if cols[0]=="rs#": samples=cols[11:]; continue
             if cols[2].upper()!=chrom.upper(): continue
             pos=int(cols[3])
             if pos<start or pos>end: continue
             ref=cols[1].split("/")[0]
             alt=cols[1].split("/")[1] if "/" in cols[1] else "."
             variants.append((cols[0],pos,ref,alt,cols[11:]))
-
-    # Extract chr number for VCF contig
-    import re
     m=re.search(r"GM0*(\d+)$",chrom,re.IGNORECASE)
-    vcf_chrom=f"{chrom_label}{int(m.group(1)):02d}" if m else chrom
-
+    vcf_chrom=f"GM{int(m.group(1)):02d}" if m else chrom
     with open(out_vcf,"w") as f:
         f.write("##fileformat=VCFv4.2\n")
         f.write(f"##contig=<ID={vcf_chrom}>\n")
@@ -87,17 +81,92 @@ def hmp_to_vcf(hmp_path, chrom, start, end, out_vcf, chrom_label="GM"):
             f.write("\t".join(gts)+"\n")
     return samples, variants, vcf_chrom
 
-# ── Main analysis endpoint ────────────────────────────────────
+# ── GWAS p-value file from latest run ───────────────────────
+def build_gwas_file(chrom, vcf_chrom, out_path):
+    runs=sorted([d for d in GWAS_DIR.iterdir() if d.is_dir()],
+                key=lambda p:p.stat().st_mtime, reverse=True)
+    records={}
+    for run_dir in runs:
+        csvs=list(run_dir.glob("results/**/*.csv"))
+        if not csvs: continue
+        for csv_path in csvs:
+            with open(csv_path,newline="") as f:
+                reader=csv.reader(f)
+                hdr=[h.strip().strip('"') for h in next(reader)]
+                try:
+                    snp_i=hdr.index("SNP")
+                    chr_i=hdr.index("CHROM")
+                    pos_i=hdr.index("POS")
+                    p_col=len(hdr)-1
+                except: continue
+                for row in reader:
+                    if len(row)<p_col+1: continue
+                    try:
+                        c=row[chr_i].strip().strip('"')
+                        p=int(row[pos_i])
+                        v=float(row[p_col])
+                    except: continue
+                    chr_num=chrom.upper().split("GM")[-1].lstrip("0")
+                    if f"GM{chr_num}" not in c.upper() and f"GM0{chr_num}" not in c.upper(): continue
+                    sn=row[snp_i].strip().strip('"')
+                    if sn not in records or v<records[sn][1]:
+                        records[sn]=(p,v)
+        if records: break
+
+    if not records: return None, 0
+    with open(out_path,"w") as f:
+        for sn,(pos,pval) in sorted(records.items(),key=lambda x:x[1][0]):
+            f.write(f"{vcf_chrom}\t{pos}\t{pval}\n")
+    return out_path, len(records)
+
+# ── GFF3 gene track from A6 ─────────────────────────────────
+def build_gff(chrom, start, end, vcf_chrom, out_path):
+    # Map HapMap chr to A6 chr
+    import re
+    m=re.search(r"GM0*(\d+)$",chrom,re.IGNORECASE)
+    if not m: return None
+    n=int(m.group(1))
+    a6_chr=f"glyma.Wm82.gnm6.Gm{n:02d}"
+    if not GFF_A6.exists(): return None
+    count=0
+    with gzip.open(GFF_A6,"rt") as fin, open(out_path,"w") as fout:
+        fout.write("##gff-version 3\n")
+        for line in fin:
+            if line.startswith("#"): continue
+            cols=line.strip().split("\t")
+            if len(cols)<9: continue
+            if cols[0]!=a6_chr: continue
+            if cols[2]!="gene": continue
+            s=int(cols[3]); e=int(cols[4])
+            if s>end or e<start: continue
+            gid=cols[8].split(";")[0].replace("ID=","")
+            short=".".join(gid.split(".")[-2:])
+            fout.write(f"{vcf_chrom}\tA6\tgene\t{s}\t{e}\t.\t{cols[6]}\t.\tID={short}\n")
+            count+=1
+    return out_path if count>0 else None
+
+# ── LD decay data ────────────────────────────────────────────
+def calc_ld_decay(ld_results, lead_pos):
+    """Return list of {dist_kb, r2} for plotting"""
+    decay=[]
+    for s in ld_results:
+        if s["is_lead"]: continue
+        dist=abs(s["pos"]-lead_pos)/1000
+        r2=s["r2"]
+        if r2 is not None:
+            decay.append({"dist_kb":round(dist,1),"r2":r2,"snp_id":s["snp_id"],"pos":s["pos"]})
+    decay.sort(key=lambda x:x["dist_kb"])
+    return decay
+
+# ── Main endpoint ────────────────────────────────────────────
 @app.post("/analyze")
 def analyze():
-    hmp_file   = request.files.get("hmp_file")
-    lead_snp   = request.form.get("lead_snp","").strip()
-    chrom      = request.form.get("chrom","").strip()
-    window_kb  = int(request.form.get("window_kb","500"))
-    r2_thresh  = float(request.form.get("r2_threshold","0.3"))
-    maf        = request.form.get("maf","0.05")
-    gwas_file  = request.files.get("gwas_file")
-    gwas_p_col = request.form.get("gwas_p_col","3")
+    hmp_file  = request.files.get("hmp_file")
+    lead_snp  = request.form.get("lead_snp","").strip()
+    chrom     = request.form.get("chrom","").strip()
+    window_kb = int(request.form.get("window_kb","500"))
+    r2_thresh = float(request.form.get("r2_threshold","0.3"))
+    maf       = request.form.get("maf","0.05")
 
     if not hmp_file: return jsonify({"error":"HapMap file required"}),400
     if not lead_snp: return jsonify({"error":"Lead SNP ID required"}),400
@@ -108,8 +177,7 @@ def analyze():
     run_dir.mkdir(parents=True)
 
     try:
-        # Save HapMap
-        hmp_path = run_dir/"genotype.hmp.txt"
+        hmp_path=run_dir/"genotype.hmp.txt"
         hmp_file.save(str(hmp_path))
 
         # Find lead SNP position
@@ -123,20 +191,18 @@ def analyze():
                     lead_ref=cols[1].split("/")[0]
                     lead_alt=cols[1].split("/")[1] if "/" in cols[1] else "N"
                     break
-
         if lead_pos is None:
-            return jsonify({"error":f"Lead SNP '{lead_snp}' not found in HapMap"}),400
+            return jsonify({"error":f"Lead SNP '{lead_snp}' not found"}),400
 
-        start=max(1, lead_pos - window_kb*1000)
-        end  =lead_pos + window_kb*1000
+        start=max(1, lead_pos-window_kb*1000)
+        end  =lead_pos+window_kb*1000
 
-        # Load all SNPs in region + compute r²
+        # Load region SNPs + compute r²
         samples=[]; all_snps=[]; lead_genos=None
         with opener(hmp_path,"rt") as f:
             for line in f:
                 cols=line.rstrip("\n").split("\t")
-                if cols[0]=="rs#":
-                    samples=cols[11:]; continue
+                if cols[0]=="rs#": samples=cols[11:]; continue
                 if cols[2].upper()!=chrom.upper(): continue
                 pos=int(cols[3])
                 if pos<start or pos>end: continue
@@ -144,103 +210,82 @@ def analyze():
                 alt=cols[1].split("/")[1] if "/" in cols[1] else "N"
                 gt_vals=[parse_gt(g,ref,alt) for g in cols[11:]]
                 all_snps.append((cols[0],pos,ref,alt,gt_vals))
-                if cols[0]==lead_snp:
-                    lead_genos=gt_vals
+                if cols[0]==lead_snp: lead_genos=gt_vals
 
-        # Calculate r² for all SNPs
         ld_results=[]
         for snp_id,pos,ref,alt,gt_vals in all_snps:
             r2=calc_r2(lead_genos,gt_vals)
-            maf_val=None
             called=[g for g in gt_vals if g is not None]
+            maf_val=None
             if called:
                 af=sum(called)/(2*len(called))
                 maf_val=round(min(af,1-af),4)
             ld_results.append({
-                "snp_id":  snp_id,
-                "pos":     pos,
-                "ref":     ref,
-                "alt":     alt,
-                "r2":      r2,
-                "maf":     maf_val,
-                "is_lead": snp_id==lead_snp,
+                "snp_id":snp_id,"pos":pos,"ref":ref,"alt":alt,
+                "r2":r2,"maf":maf_val,"is_lead":snp_id==lead_snp
             })
-
         ld_results.sort(key=lambda x:-(x["r2"] or 0))
 
-        # Region SNPs above threshold
-        region_snps=[s["snp_id"] for s in ld_results
-                     if (s["r2"] or 0)>=r2_thresh]
-        # Always include lead SNP
-        if lead_snp not in region_snps:
-            region_snps.insert(0,lead_snp)
+        region_snps=[s["snp_id"] for s in ld_results if (s["r2"] or 0)>=r2_thresh]
+        if lead_snp not in region_snps: region_snps.insert(0,lead_snp)
 
-        # Convert HapMap → VCF for LDBlockShow
+        # LD decay data
+        ld_decay=calc_ld_decay(ld_results, lead_pos)
+
+        # HapMap → VCF
         out_vcf=str(run_dir/"region.vcf")
-        samples_out,variants_out,vcf_chrom=hmp_to_vcf(
-            hmp_path,chrom,start,end,out_vcf)
-
-        # Compress + index VCF
+        _,_,vcf_chrom=hmp_to_vcf(hmp_path,chrom,start,end,out_vcf)
         subprocess.run(["bgzip","-f",out_vcf],check=True)
         subprocess.run(["tabix","-p","vcf",out_vcf+".gz"],check=True)
 
-        # Save GWAS p-values if provided
-        gwas_path=None
-        if gwas_file:
-            gwas_path=run_dir/"gwas.txt"
-            gwas_file.save(str(gwas_path))
+        # GWAS p-value file from latest run
+        gwas_path=run_dir/"gwas.txt"
+        gwas_out,gwas_n=build_gwas_file(chrom,vcf_chrom,gwas_path)
+        if gwas_n==0: gwas_path=None
 
-        # Run LDBlockShow
+        # GFF3 gene track
+        gff_path=run_dir/"genes.gff3"
+        gff_out=build_gff(chrom,start,end,vcf_chrom,gff_path)
+
+        # LDBlockShow
         prefix=str(run_dir/"ldblock")
         region=f"{vcf_chrom}:{start}:{end}"
-        cmd=[str(LDBLOCK)
-             ,"-InVCF",out_vcf+".gz"
-             ,"-OutPut",prefix
-             ,"-Region",region
-             ,"-SeleVar","2"
-             ,"-MAF",maf
-             ,"-Miss","0.25"]
-        if gwas_path:
-            cmd+=["-InGWAS",str(gwas_path)]
+        cmd=[str(LDBLOCK),"-InVCF",out_vcf+".gz",
+             "-OutPut",prefix,"-Region",region,
+             "-SeleVar","2","-MAF",maf,"-Miss","0.25"]
+        if gwas_path and gwas_n>0: cmd+=["-InGWAS",str(gwas_path)]
+        if gff_out:                cmd+=["-InGFF",str(gff_path)]
+        subprocess.run(cmd,capture_output=True,text=True,timeout=120)
 
-        rc=subprocess.run(cmd,capture_output=True,text=True,timeout=120)
-
-        # Run ShowLDSVG
+        # ShowLDSVG with GWAS cutline at suggestive threshold
         final_svg=run_dir/"ldblock_rendered.svg"
-        svg_cmd=[str(SHOWSVG)
-                ,"-InPreFix",prefix
-                ,"-OutPut",str(final_svg)]
-        if gwas_path:
-            svg_cmd+=["-InGWAS",str(gwas_path)]
+        svg_cmd=[str(SHOWSVG),"-InPreFix",prefix,
+                 "-OutPut",str(final_svg),"-ShowNum"]
+        if gwas_path and gwas_n>0:
+            svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline","5"]
+        if gff_out: svg_cmd+=["-InGFF",str(gff_path)]
         subprocess.run(svg_cmd,capture_output=True,text=True,timeout=60)
 
-        # Use best available SVG
         if not final_svg.exists():
             final_svg=run_dir/"ldblock.svg"
 
-        # Convert to PNG
+        # SVG → PNG
         png_path=run_dir/"ldblock.png"
         if final_svg.exists():
             subprocess.run([str(RSVG),str(final_svg),"-o",str(png_path)],
                           capture_output=True,timeout=60)
 
         return jsonify({
-            "run_id":       run_id,
-            "leadSnp":      lead_snp,
-            "leadPos":      lead_pos,
-            "chrom":        chrom,
-            "vcfChrom":     vcf_chrom,
-            "start":        start,
-            "end":          end,
-            "windowKb":     window_kb,
-            "r2Threshold":  r2_thresh,
-            "sampleCount":  len(samples),
-            "snpCount":     len(all_snps),
-            "ldResults":    ld_results,
-            "regionSnps":   region_snps,
+            "run_id":run_id,"leadSnp":lead_snp,"leadPos":lead_pos,
+            "chrom":chrom,"vcfChrom":vcf_chrom,
+            "start":start,"end":end,"windowKb":window_kb,
+            "r2Threshold":r2_thresh,"sampleCount":len(samples),
+            "snpCount":len(all_snps),"ldResults":ld_results,
+            "regionSnps":region_snps,"ldDecay":ld_decay,
+            "gwasSnpsLoaded":gwas_n,"geneTrackLoaded":gff_out is not None,
             "files":{
-                "png": f"/files/{run_id}/ldblock.png" if png_path.exists() else None,
-                "svg": f"/files/{run_id}/{final_svg.name}" if final_svg.exists() else None,
+                "png":f"/files/{run_id}/ldblock.png" if png_path.exists() else None,
+                "svg":f"/files/{run_id}/{final_svg.name}" if final_svg.exists() else None,
             }
         })
 
