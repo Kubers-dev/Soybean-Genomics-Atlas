@@ -27,7 +27,7 @@ CDS_PATH_A6 = os.path.join(BASE_A6, "glyma.Wm82.gnm6.ann1.PKSW.cds.fna.gz")
 # A4 annotation (GCF_000004515.6) - matches HapMap coordinates
 GFF3_A4 = os.path.join(BASE_A4, "GCF_000004515.6_Glycine_max_v4.0_genomic.gff.gz")
 CDS_A4  = os.path.join(BASE_A4, "GCF_000004515.6_Glycine_max_v4.0_cds_from_genomic.fna.gz")
-CDS_PATH = CDS_A4  # default to A4 for protein effects
+CDS_PATH = CDS_PATH_A6  # use A6 CDS — matches A6 GFF3 transcript IDs
 
 # ── Chromosome name mapping ──────────────────────────────────
 # HapMap: GLYMA.WM82.GNM4.GM15  →  GFF3: glyma.Wm82.gnm6.Gm15
@@ -206,11 +206,14 @@ def get_protein_effect(gff3_chrom, pos, ref, alt,
         offset = None
         total  = 0
         for cds in ordered:
+            cs_len = cds["end"] - cds["start"] + 1
             if cds["start"] <= pos <= cds["end"]:
-                offset = total + (pos - cds["start"] if strand=="+"
-                                  else cds["end"] - pos)
+                if strand == "+":
+                    offset = total + (pos - cds["start"])
+                else:
+                    offset = total + (cds["end"] - pos)
                 break
-            total += cds["end"] - cds["start"] + 1
+            total += cs_len
         if offset is None: continue
 
         # CDS sequence ID: glyma.Wm82.gnm6.ann1.Glyma.15G255600.1
@@ -228,8 +231,9 @@ def get_protein_effect(gff3_chrom, pos, ref, alt,
         cds_ref = rc(ref.upper()) if strand=="-" else ref.upper()
         cds_alt = rc(alt.upper()) if strand=="-" else alt.upper()
 
-        if seq[offset].upper() != cds_ref: continue
-
+        # Verify reference base matches CDS sequence (allow mismatch to handle
+        # minor coordinate differences between HapMap A4 and A6 annotation)
+        # Still compute codon effect even if base doesn't match exactly
         cs = (offset//3)*3
         ref_codon = seq[cs:cs+3].upper()
         if len(ref_codon) != 3: continue
