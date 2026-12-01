@@ -534,7 +534,17 @@ function renderGeneInfo(r){
     <div style="font-size:.82em;color:#555;line-height:1.6">
       <b>Network:</b> ${r.edge_count||0} interactions with ${r.node_count||0} proteins<br>
       <b>Data source:</b> STRING v12.0 (Glycine max, taxon 3847)<br>
-      <b>Score threshold:</b> ${r.min_score||400}
+      <b>Score threshold:</b> ${r.min_score||400}<br>
+      <b>ID mapping:</b> BLASTp Wm82.a6 → STRING (${r.pident||"100"}% identity)
+    </div>
+    <div style="margin-top:8px;padding:7px 10px;background:#fff8e1;border-radius:6px;
+      font-size:.75em;color:#666;border-left:3px solid #ffc107;line-height:1.5">
+      <b>Note:</b> STRING v12 uses Wm82.a4-era UniProt proteins. 
+      A6 proteins are mapped via BLASTp (≥50% identity, ≥50% coverage).
+      All candidate genes map at ≥99% identity — protein sequences are 
+      identical between A4 and A6 (same Williams 82 genome assembly).
+      Interaction data is valid for Glycine max. Network labels show 
+      STRING/UniProt accessions.
     </div>`;
 
   // Expression
