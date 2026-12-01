@@ -445,6 +445,17 @@ def multi_gene():
                 "experiments":  round(d.get("experiments",0),3),
             })
 
+    # Add query gene names as metadata for frontend labeling
+    query_node_names = []
+    for g in results:
+        if g["found"] and g.get("string_id"):
+            name = g.get("string_name") or g["string_id"].split(".")[-1]
+            query_node_names.append({
+                "gene_id": g["gene_id"],
+                "string_name": name,
+                "annotation": g.get("annotation","")
+            })
+
     enrichment = []
     if isinstance(enrich_data, list):
         for e in enrich_data[:20]:
@@ -461,12 +472,13 @@ def multi_gene():
                  f"&required_score={int(min_score)}&caller_identity={CALLER}")
 
     return jsonify({
-        "genes":      results,
-        "network":    network,
-        "enrichment": enrichment,
-        "image_url":  image_url,
-        "found_count": len(string_ids),
-        "total_count": len(gene_ids),
+        "genes":            results,
+        "network":          network,
+        "enrichment":       enrichment,
+        "image_url":        image_url,
+        "found_count":      len(string_ids),
+        "total_count":      len(gene_ids),
+        "query_node_names": query_node_names,
     })
 
 if __name__=="__main__":

@@ -575,17 +575,32 @@ function renderNetwork(edges, queryName, r){
   const nodeSet=new Set();
   nodeSet.add(queryName);
   edges.forEach(e=>{nodeSet.add(e.source);nodeSet.add(e.target);});
-  // For multi-gene: mark all query STRING names as query nodes
+  // Build query name → gene_id map for labels
+  const queryNameMap={};
   const queryNames=new Set();
-  if(r.genes){
+  if(r.query_node_names){
+    r.query_node_names.forEach(q=>{
+      queryNames.add(q.string_name);
+      queryNameMap[q.string_name]=q.gene_id.split(".").slice(-1)[0];
+    });
+  } else if(r.genes){
     r.genes.forEach(g=>{
-      if(g.string_name) queryNames.add(g.string_name);
-      if(g.string_id) queryNames.add(g.string_id.split(".").slice(-1)[0]);
+      if(g.string_name){queryNames.add(g.string_name);queryNameMap[g.string_name]=g.gene_id;}
     });
   } else {
     queryNames.add(queryName);
   }
-  const nodes=[...nodeSet].map(id=>({id,isQuery:queryNames.has(id)||id===queryName}));
+
+  // Add isolated query nodes that have no edges
+  if(r.query_node_names){
+    r.query_node_names.forEach(q=>{nodeSet.add(q.string_name);});
+  }
+
+  const nodes=[...nodeSet].map(id=>({
+    id,
+    isQuery:queryNames.has(id)||id===queryName,
+    geneId: queryNameMap[id]||null
+  }));
   const links=edges.map(e=>({
     source:e.source,target:e.target,score:e.score,
     strong:e.score>=0.7
@@ -641,6 +656,7 @@ function renderNetwork(edges, queryName, r){
     .style("font-size",d=>d.isQuery?"10px":"9px")
     .style("fill",d=>d.isQuery?"#fff":"#333")
     .text(d=>{
+      if(d.isQuery && d.geneId) return d.geneId.slice(-8);
       const id=d.id.replace("_SOYBN","").replace("GLYMA_","");
       return id.length>8?id.slice(-8):id;
     });
@@ -747,7 +763,9 @@ function renderMulti(r){
       <b>${r.found_count}</b> of <b>${r.total_count}</b> genes found in STRING database
     </div>`;
   show("geneInfoCard");
-  if(r.network?.length){renderNetwork(r.network,"Query",r);show("networkCard");}
+  if(r.network?.length||r.query_node_names?.length){
+    renderNetwork(r.network||[],"Query",r);show("networkCard");
+  }
   if(r.enrichment?.length){renderEnrichment(r.enrichment);show("enrichCard");}
   $("geneInfoCard").scrollIntoView({behavior:"smooth"});
 }
