@@ -180,6 +180,103 @@ small{color:#777;font-size:.78em;display:block;margin-top:3px}
       <span><span class="score-dot" style="background:#f57f17"></span>Medium (0.4–0.7)</span>
       <span><span class="score-dot" style="background:#90a4ae"></span>Low (&lt;0.4)</span>
     </div>
+    <!-- Network customization controls -->
+    <div style="background:#f9fafb;border:1px solid #e1e5e9;border-radius:8px;
+      padding:12px 16px;margin-top:10px;display:flex;flex-wrap:wrap;gap:16px;align-items:center">
+      <div style="font-size:.82em;font-weight:600;color:#333;width:100%">
+        🎨 Customize Network
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Node size</label>
+        <input type="range" id="ctrlNodeSize" min="6" max="30" value="10"
+          oninput="updateNetwork()" style="width:100px">
+        <span id="ctrlNodeSizeVal" style="font-size:.75em;color:#888;margin-left:4px">10</span>
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Query node size</label>
+        <input type="range" id="ctrlQuerySize" min="10" max="40" value="16"
+          oninput="updateNetwork()" style="width:100px">
+        <span id="ctrlQuerySizeVal" style="font-size:.75em;color:#888;margin-left:4px">16</span>
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Font size</label>
+        <input type="range" id="ctrlFontSize" min="6" max="18" value="9"
+          oninput="updateNetwork()" style="width:100px">
+        <span id="ctrlFontSizeVal" style="font-size:.75em;color:#888;margin-left:4px">9px</span>
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Link distance</label>
+        <input type="range" id="ctrlLinkDist" min="30" max="200" value="80"
+          oninput="restartSim()" style="width:100px">
+        <span id="ctrlLinkDistVal" style="font-size:.75em;color:#888;margin-left:4px">80</span>
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Charge strength</label>
+        <input type="range" id="ctrlCharge" min="-500" max="-50" value="-200"
+          oninput="restartSim()" style="width:100px">
+        <span id="ctrlChargeVal" style="font-size:.75em;color:#888;margin-left:4px">-200</span>
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Link width</label>
+        <input type="range" id="ctrlLinkWidth" min="1" max="8" value="2" step="0.5"
+          oninput="updateNetwork()" style="width:100px">
+        <span id="ctrlLinkWidthVal" style="font-size:.75em;color:#888;margin-left:4px">2</span>
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Query color</label>
+        <input type="color" id="ctrlQueryColor" value="#1769aa"
+          oninput="updateNetwork()" style="width:40px;height:28px;padding:2px;border-radius:4px;border:1px solid #ccc">
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Partner color</label>
+        <input type="color" id="ctrlPartnerColor" value="#f57f17"
+          oninput="updateNetwork()" style="width:40px;height:28px;padding:2px;border-radius:4px;border:1px solid #ccc">
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Label color</label>
+        <input type="color" id="ctrlLabelColor" value="#333333"
+          oninput="updateNetwork()" style="width:40px;height:28px;padding:2px;border-radius:4px;border:1px solid #ccc">
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Font family</label>
+        <select id="ctrlFont" oninput="updateNetwork()"
+          style="font-size:.8em;padding:4px 8px;border-radius:5px;border:1px solid #ccc">
+          <option value="Arial">Arial</option>
+          <option value="Helvetica">Helvetica</option>
+          <option value="Times New Roman">Times New Roman</option>
+          <option value="Courier New">Courier New</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Verdana">Verdana</option>
+          <option value="monospace">Monospace</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Show labels</label>
+        <select id="ctrlLabels" oninput="updateNetwork()"
+          style="font-size:.8em;padding:4px 8px;border-radius:5px;border:1px solid #ccc">
+          <option value="all">All nodes</option>
+          <option value="query">Query only</option>
+          <option value="none">None</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:.75em;color:#666;display:block;margin-bottom:3px">Background</label>
+        <input type="color" id="ctrlBg" value="#f9fafb"
+          oninput="document.getElementById('networkSvg').style.background=this.value"
+          style="width:40px;height:28px;padding:2px;border-radius:4px;border:1px solid #ccc">
+      </div>
+      <div style="margin-left:auto;display:flex;gap:8px">
+        <button onclick="resetControls()"
+          style="padding:5px 12px;border-radius:6px;font-size:.78em;font-weight:600;
+          background:#f0f4f8;border:1px solid #ccc;cursor:pointer">Reset</button>
+        <button onclick="downloadSVG()"
+          style="padding:5px 12px;border-radius:6px;font-size:.78em;font-weight:600;
+          background:#1769aa;color:#fff;border:0;cursor:pointer">⬇ SVG</button>
+        <button onclick="downloadPNG()"
+          style="padding:5px 12px;border-radius:6px;font-size:.78em;font-weight:600;
+          background:#2e7d32;color:#fff;border:0;cursor:pointer">⬇ PNG</button>
+      </div>
+    </div>
     <div style="position:relative;margin-top:10px">
       <svg id="networkSvg"></svg>
       <div id="tooltip" class="tooltip hidden"></div>
@@ -290,6 +387,118 @@ $("runMultiBtn").onclick=async()=>{
   finally{$("runMultiBtn").disabled=false;}
 };
 
+/* ── Network customization ── */
+let _sim=null, _netLinks=[], _netNodes=[], _netResult=null;
+
+function getCtrl(id){ return document.getElementById(id); }
+
+function updateNetwork(){
+  if(!_netResult) return;
+  const nodeSize  = +getCtrl("ctrlNodeSize").value;
+  const querySize = +getCtrl("ctrlQuerySize").value;
+  const fontSize  = +getCtrl("ctrlFontSize").value;
+  const linkWidth = +getCtrl("ctrlLinkWidth").value;
+  const queryCol  = getCtrl("ctrlQueryColor").value;
+  const partCol   = getCtrl("ctrlPartnerColor").value;
+  const labelCol  = getCtrl("ctrlLabelColor").value;
+  const font      = getCtrl("ctrlFont").value;
+  const labels    = getCtrl("ctrlLabels").value;
+
+  // Update value displays
+  getCtrl("ctrlNodeSizeVal").textContent = nodeSize;
+  getCtrl("ctrlQuerySizeVal").textContent = querySize;
+  getCtrl("ctrlFontSizeVal").textContent = fontSize+"px";
+  getCtrl("ctrlLinkWidthVal").textContent = linkWidth;
+
+  const svg = d3.select("#networkSvg");
+
+  // Update circles
+  svg.selectAll(".node circle")
+    .attr("r", d=>d.isQuery?querySize:nodeSize)
+    .attr("fill", d=>{
+      if(d.isQuery) return queryCol;
+      const maxScore = Math.max(..._netLinks
+        .filter(l=>(l.source.id||l.source)===d.id||(l.target.id||l.target)===d.id)
+        .map(l=>l.score), 0);
+      return maxScore>=0.7?"#2e7d32":partCol;
+    });
+
+  // Update labels
+  svg.selectAll(".node text")
+    .style("font-size", fontSize+"px")
+    .style("font-family", font)
+    .style("fill", d=>d.isQuery?"#fff":labelCol)
+    .style("display", d=>{
+      if(labels==="none") return "none";
+      if(labels==="query") return d.isQuery?"block":"none";
+      return "block";
+    });
+
+  // Update links
+  svg.selectAll("line.link, line.link.strong")
+    .attr("stroke-width", d=>d.strong?linkWidth*1.3:linkWidth);
+}
+
+function restartSim(){
+  if(!_sim||!_netResult) return;
+  const dist  = +getCtrl("ctrlLinkDist").value;
+  const charge= +getCtrl("ctrlCharge").value;
+  getCtrl("ctrlLinkDistVal").textContent = dist;
+  getCtrl("ctrlChargeVal").textContent = charge;
+
+  _sim.force("link").distance(dist);
+  _sim.force("charge").strength(charge);
+  _sim.alpha(0.5).restart();
+}
+
+function resetControls(){
+  getCtrl("ctrlNodeSize").value=10;
+  getCtrl("ctrlQuerySize").value=16;
+  getCtrl("ctrlFontSize").value=9;
+  getCtrl("ctrlLinkDist").value=80;
+  getCtrl("ctrlCharge").value=-200;
+  getCtrl("ctrlLinkWidth").value=2;
+  getCtrl("ctrlQueryColor").value="#1769aa";
+  getCtrl("ctrlPartnerColor").value="#f57f17";
+  getCtrl("ctrlLabelColor").value="#333333";
+  getCtrl("ctrlFont").value="Arial";
+  getCtrl("ctrlLabels").value="all";
+  getCtrl("ctrlBg").value="#f9fafb";
+  document.getElementById("networkSvg").style.background="#f9fafb";
+  updateNetwork();
+  restartSim();
+}
+
+function downloadSVG(){
+  const svg=document.getElementById("networkSvg");
+  const blob=new Blob([svg.outerHTML],{type:"image/svg+xml"});
+  const url=URL.createObjectURL(blob);
+  const a=Object.assign(document.createElement("a"),
+    {href:url,download:"network.svg"});
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+
+function downloadPNG(){
+  const svg=document.getElementById("networkSvg");
+  const canvas=document.createElement("canvas");
+  const W=svg.clientWidth||900, H=svg.clientHeight||500;
+  canvas.width=W*2; canvas.height=H*2;
+  const ctx=canvas.getContext("2d");
+  ctx.scale(2,2);
+  const blob=new Blob([svg.outerHTML],{type:"image/svg+xml"});
+  const url=URL.createObjectURL(blob);
+  const img=new Image();
+  img.onload=()=>{
+    ctx.drawImage(img,0,0);
+    const a=Object.assign(document.createElement("a"),
+      {href:canvas.toDataURL("image/png"),download:"network.png"});
+    document.body.appendChild(a);a.click();a.remove();
+    URL.revokeObjectURL(url);
+  };
+  img.src=url;
+}
+
 function clearAll(){
   $("geneId").value="";$("multiGenes").value="";
   hide("statusBox");
@@ -372,6 +581,7 @@ function renderNetwork(edges, queryName, r){
     strong:e.score>=0.7
   }));
 
+  _sim=null; _netLinks=links; _netNodes=nodes; _netResult=r;
   const sim=d3.forceSimulation(nodes)
     .force("link",d3.forceLink(links).id(d=>d.id).distance(80))
     .force("charge",d3.forceManyBody().strength(-200))
@@ -436,6 +646,7 @@ function renderNetwork(edges, queryName, r){
     tip.style.top=(e.clientY-28)+"px";
   }).on("mouseleave",()=>tip.classList.add("hidden"));
 
+  _sim=sim;
   sim.on("tick",()=>{
     link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
         .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
