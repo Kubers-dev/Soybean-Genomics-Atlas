@@ -135,51 +135,118 @@ def get_gene_info(gene_id):
     return info
 
 # ── Pre-built mapping of known Glyma → STRING IDs ───────────
-# Built by protein sequence search
 GLYMA_TO_STRING = {
-    # CCT/CONSTANS-like genes on Chr15
-    "Glyma.15G258200": "3847.A0A0R0GQG6",
-    "Glyma.15G258400": "3847.K7M3A2",
-    "Glyma.15G258100": "3847.I1MID6",
+    "Glyma.15G258200": "3847.A0A0R0GQG6",  # CCT domain CONSTANS-like
 }
 
+# ── Load GFF3 annotations for dynamic STRING search ──────────
+_gene_annotations = {}
+_annotations_loaded = False
+
+def load_gene_annotations():
+    global _gene_annotations, _annotations_loaded
+    if _annotations_loaded: return
+    import re as _re
+    try:
+        with gzip.open(str(GFF_PATH),"rt") as f:
+            for line in f:
+                if line.startswith("#"): continue
+                cols = line.strip().split("	")
+                if len(cols)<9 or cols[2]!="gene": continue
+                attrs = cols[8]
+                gid = _re.search(r'Name=([^;]+)', attrs)
+                note = _re.search(r'Note=([^;]+)', attrs)
+                if gid and note:
+                    gene_id = gid.group(1)
+                    # URL decode %3B → ; %2C → ,
+                    ann = note.group(1).replace("%3B",";").replace("%2C",",")
+                    _gene_annotations[gene_id] = ann
+        _annotations_loaded = True
+        print(f"Loaded {len(_gene_annotations)} gene annotations")
+    except Exception as e:
+        print(f"Warning: Could not load GFF3 annotations: {e}")
+        _annotations_loaded = True
+
+def extract_search_term(annotation):
+    """Extract best STRING search term from GFF3 annotation"""
+    if not annotation: return None
+    ann = annotation.lower()
+    # Priority order of search terms
+    patterns = [
+        (r"constans.like", "CONSTANS"),
+        (r"cct.motif", "CCT"),
+        (r"flowering.locus.t", "FT"),
+        (r"lectin.receptor.kinase", "LecRK"),
+        (r"receptor.like.kinase", "RLK"),
+        (r"peroxidase", "peroxidase"),
+        (r"proteasome", "proteasome"),
+        (r"lob.domain", "LOB"),
+        (r"wrky", "WRKY"),
+        (r"myb", "MYB"),
+        (r"bzip", "bZIP"),
+        (r"ethylene.responsive", "ERF"),
+        (r"auxin", "ARF"),
+        (r"cytochrome.p450", "CYP"),
+        (r"f-box", "F-box"),
+        (r"heat.shock", "HSP"),
+        (r"ubiquitin", "ubiquitin"),
+    ]
+    for pattern, term in patterns:
+        if re.search(pattern, ann):
+            return term
+    # Try first word of annotation
+    first = annotation.split()[0].strip()
+    if len(first)>3 and not first.lower().startswith("uncharacterized"):
+        return first
+    return None
+
 def find_string_id_full(gene_id):
-    """Full pipeline: ID lookup → known map → sequence search"""
-    # Check known mapping first
+    """Full pipeline: known map → annotation search → direct lookup"""
+    # 1. Check known mapping
     if gene_id in GLYMA_TO_STRING:
         sid = GLYMA_TO_STRING[gene_id]
         return {"stringId": sid, "preferredName": sid.split(".")[-1],
-                "annotation": "CCT domain-containing protein (pre-mapped)"}
+                "annotation": "CCT domain-containing protein",
+                "source": "pre-mapped"}
 
-    # Try direct STRING lookup
+    # 2. Load GFF3 annotations if needed
+    load_gene_annotations()
+    ann = _gene_annotations.get(gene_id, "")
+
+    # 3. Try direct STRING lookup by gene ID
     r = string_get("get_string_ids", {
         "identifiers": gene_id,
         "species": STRING_SPECIES,
         "caller_identity": CALLER
     })
     if isinstance(r, list) and r and "stringId" in r[0]:
+        r[0]["annotation"] = ann or r[0].get("annotation","")
+        r[0]["source"] = "direct"
         return r[0]
 
-    # Try protein sequence
-    protein = get_protein_seq(gene_id)
-    if protein and len(protein) > 30:
-        # Use BLAST-based STRING lookup via sequence
-        try:
-            import urllib.request, urllib.parse
-            data = urllib.parse.urlencode({
-                "sequence": protein,
-                "species": STRING_SPECIES,
-                "caller_identity": CALLER,
-                "limit": 1
-            }).encode()
-            url = "https://string-db.org/api/json/get_string_ids_for_proteins"
-            req = urllib.request.Request(url, data=data, method="POST")
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                result = json.loads(resp.read())
-                if isinstance(result, list) and result:
-                    return result[0]
-        except: pass
+    # 4. Search STRING by functional annotation term
+    search_term = extract_search_term(ann)
+    if search_term:
+        r2 = string_get("get_string_ids", {
+            "identifiers": search_term,
+            "species": STRING_SPECIES,
+            "limit": 1,
+            "caller_identity": CALLER
+        })
+        if isinstance(r2, list) and r2 and "stringId" in r2[0]:
+            r2[0]["gff3_annotation"] = ann
+            r2[0]["search_term"] = search_term
+            r2[0]["source"] = "annotation_search"
+            return r2[0]
 
+    # 5. Return annotation-only result (no STRING ID)
+    if ann:
+        return {
+            "stringId": None,
+            "preferredName": gene_id,
+            "annotation": ann,
+            "source": "annotation_only"
+        }
     return None
 
 @app.get("/health")
@@ -206,15 +273,18 @@ def analyze():
 
 
 
-    if not string_match:
+    if not string_match or not string_match.get("stringId"):
+        ann = string_match.get("annotation","") if string_match else ""
         return jsonify({
-            "gene_id": gene_id,
+            "gene_id":    gene_id,
             "expression": expression,
-            "gene_info": gene_info,
+            "gene_info":  gene_info,
             "string_found": False,
-            "network": [],
+            "annotation": ann,
+            "network":    [],
             "enrichment": [],
-            "message": "Gene not found in STRING database. Showing expression profile only."
+            "message":    f"Gene not directly in STRING. Annotation: {ann[:100]}" if ann
+                          else "Gene not found in STRING database."
         })
 
     string_id   = string_match.get("stringId","")
@@ -312,7 +382,7 @@ def multi_gene():
     results = []
     string_ids = []
     for gene_id in gene_ids:
-        sm = find_string_id(gene_id)
+        sm = find_string_id_full(gene_id)
         expr = get_expression(gene_id)
         info = get_gene_info(gene_id)
         if sm:
