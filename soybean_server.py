@@ -22,6 +22,7 @@ MUTATION   = "http://127.0.0.1:8790"
 POSTGWAS   = "http://127.0.0.1:8791"
 LD_ANALYSIS = "http://127.0.0.1:8792"
 CLUMPING   = "http://127.0.0.1:8793"
+NETWORK    = "http://127.0.0.1:8794"
 
 GWAS_PATHS    = ("/run-r", "/health", "/editor-code", "/result/")
 GBS_PREFIX    = "/api/gbs/"
@@ -40,8 +41,12 @@ class AtlasHandler(http.server.SimpleHTTPRequestHandler):
             self._proxy(GWAS, self.path)
         elif p.startswith("/api/postgwas/"):
             self._proxy(POSTGWAS, "/" + p[len("/api/postgwas/"):])
+        elif p.startswith("/api/network/"):
+            self._proxy(NETWORK, "/" + p[len("/api/network/"):])
         elif p.startswith("/api/clump/"):
             self._proxy(CLUMPING, "/" + p[len("/api/clump/"):])
+        elif p.startswith("/api/network/"):
+            self._proxy(NETWORK, "/" + p[len("/api/network/"):])
         elif p.startswith("/api/clump/"):
             self._proxy(CLUMPING, "/" + p[len("/api/clump/"):])
         elif p.startswith("/api/ld/"):
@@ -66,8 +71,12 @@ class AtlasHandler(http.server.SimpleHTTPRequestHandler):
             self._proxy(GWAS, self.path)
         elif p.startswith("/api/postgwas/"):
             self._proxy(POSTGWAS, "/" + p[len("/api/postgwas/"):])
+        elif p.startswith("/api/network/"):
+            self._proxy(NETWORK, "/" + p[len("/api/network/"):])
         elif p.startswith("/api/clump/"):
             self._proxy(CLUMPING, "/" + p[len("/api/clump/"):])
+        elif p.startswith("/api/network/"):
+            self._proxy(NETWORK, "/" + p[len("/api/network/"):])
         elif p.startswith("/api/clump/"):
             self._proxy(CLUMPING, "/" + p[len("/api/clump/"):])
         elif p.startswith("/api/ld/"):

@@ -1,927 +1,518 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <title>Network Analysis | Soybean Genomics Atlas</title>
-
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/network-analysis.css">
-  <link rel="stylesheet" href="css/multiple-gene-network.css">
-    <link rel="stylesheet" href="css/multiple-gene-kegg.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network Analysis | Soybean Genomics Atlas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f5f7fa;color:#222;font-size:14px}
+.hdr{background:#1a1a2e;color:#fff;padding:13px 24px;display:flex;justify-content:space-between;align-items:center}
+.hdr h1{font-size:1.2em;font-weight:700}
+.hdr p{font-size:.8em;opacity:.75;margin-top:2px}
+.back{color:#90caf9;text-decoration:none;font-size:.88em}
+.nav{background:#fff;border-bottom:1px solid #e1e5e9;padding:10px 24px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pstep{padding:4px 12px;border-radius:16px;font-size:.8em;font-weight:600;color:#888;border:1px solid #e1e5e9;cursor:pointer}
+.pstep.active{background:#1769aa;color:#fff;border-color:#1769aa}
+.parr{color:#ccc}
+.wrap{max-width:1300px;margin:auto;padding:20px 20px 60px}
+.card{background:#fff;border:1px solid #dfe3e8;border-radius:12px;margin:14px 0}
+.card-hdr{padding:14px 20px;border-bottom:1px solid #f0f2f5;display:flex;align-items:center;gap:10px}
+.card-hdr h2{font-size:1em;font-weight:700;color:#1a1a2e}
+.card-hdr .desc{font-size:.82em;color:#888;margin-left:auto}
+.snum{width:24px;height:24px;border-radius:50%;background:#e8f4fd;color:#1769aa;font-size:.78em;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card-body{padding:18px 20px}
+.hidden{display:none}
+label{display:block;font-weight:600;font-size:.85em;margin:10px 0 4px;color:#333}
+input[type=text],select,textarea{width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:7px;font-size:.88em}
+textarea{height:80px;resize:vertical}
+small{color:#777;font-size:.78em;display:block;margin-top:3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btn{padding:9px 20px;border:0;border-radius:7px;font-weight:700;cursor:pointer;font-size:.88em}
+.btn-primary{background:#1769aa;color:#fff}.btn-primary:hover{opacity:.88}.btn-primary:disabled{opacity:.5}
+.btn-secondary{background:#f0f4f8;color:#333;border:1px solid #ccc}
+.btn-row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.status-box{padding:11px 15px;border-radius:8px;font-size:.88em;margin-top:12px}
+.s-info{background:#eef1f4;color:#333}
+.s-ok{background:#e8f7ed;color:#176b35}
+.s-err{background:#ffe8e8;color:#9b111e}
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}
+.metric{background:#f7f9fb;border:1px solid #e1e5e9;border-radius:8px;padding:11px;text-align:center}
+.metric-val{font-size:1.4em;font-weight:700;color:#1a1a2e}
+.metric-lbl{font-size:.72em;color:#777;text-transform:uppercase;margin-top:3px}
+/* Network graph */
+#networkSvg{width:100%;height:500px;background:#f9fafb;border-radius:8px;border:1px solid #e1e5e9}
+.node circle{stroke:#fff;stroke-width:2px;cursor:pointer}
+.node text{font-size:11px;fill:#333;pointer-events:none}
+.link{stroke:#ccc;stroke-opacity:.6}
+.link.strong{stroke:#1769aa;stroke-opacity:.8}
+.tooltip{position:absolute;background:#1a1a2e;color:#fff;padding:8px 12px;border-radius:6px;font-size:.78em;pointer-events:none;max-width:250px;line-height:1.5}
+/* Expression bars */
+.expr-bar-wrap{margin:4px 0}
+.expr-bar-label{font-size:.78em;color:#555;width:80px;display:inline-block}
+.expr-bar{display:inline-block;height:14px;background:#1769aa;border-radius:2px;vertical-align:middle;min-width:2px}
+.expr-val{font-size:.75em;color:#888;margin-left:6px}
+/* Enrichment table */
+.enrich-table{width:100%;border-collapse:collapse;font-size:.82em}
+.enrich-table th{background:#f0f4f8;padding:7px 10px;text-align:left;font-weight:600;border-bottom:2px solid #dfe3e8}
+.enrich-table td{padding:6px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
+.enrich-table tr:hover td{background:#f7f9fb}
+.cat-badge{padding:2px 7px;border-radius:4px;font-size:.75em;font-weight:600;color:#fff;white-space:nowrap}
+.fdr-bar{display:inline-block;height:8px;background:#b71c1c;border-radius:2px;vertical-align:middle}
+/* Mode tabs */
+.mode-tabs{display:flex;gap:0;border:1px solid #dfe3e8;border-radius:8px;overflow:hidden;margin-bottom:16px}
+.mode-tab{flex:1;padding:9px;text-align:center;font-size:.85em;font-weight:600;cursor:pointer;background:#f9fafb;color:#666;border:0;transition:all .2s}
+.mode-tab.active{background:#1769aa;color:#fff}
+/* Score legend */
+.score-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.78em;color:#666;margin-top:8px}
+.score-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px}
+</style>
 </head>
-
 <body>
+<div class="hdr">
+  <div><h1>Soybean Genomics Atlas</h1><p>Tennessee State University</p></div>
+  <a class="back" href="index.html">← Atlas Home</a>
+</div>
+<div class="nav">
+  <span class="pstep active">Input</span><span class="parr">→</span>
+  <span class="pstep">Gene Info</span><span class="parr">→</span>
+  <span class="pstep">Network</span><span class="parr">→</span>
+  <span class="pstep">Enrichment</span>
+</div>
+<div class="wrap">
 
-<header class="site-header">
-  <div class="header-plant">
-    <img src="images/soybean-real-plant.png" alt="Soybean plant">
+<!-- 1. INPUT -->
+<div class="card" id="inputCard">
+  <div class="card-hdr">
+    <span class="snum">1</span>
+    <h2>Input</h2>
+    <span class="desc">Single gene or multiple candidate genes from GWAS</span>
   </div>
-
-  <div class="header-divider" aria-hidden="true"></div>
-
-  <div class="header-text">
-    <h1 class="header-title">Soybean Genomics Atlas</h1>
-    <p class="header-university">Tennessee State University</p>
-  </div>
-
-  <nav class="header-nav" aria-label="Atlas navigation">
-
-    <a href="index.html">Gene Explorer</a>
-
-    <a href="gene-expression.html">
-      Gene Expression
-    </a>
-
-    <a href="phenotype-analysis.html">
-      Phenotype &amp; GWAS Analysis
-    </a>
-
-    <a href="gwas-analysis.html">
-      GWAS Analysis
-    </a>
-
-    <a href="online-gwas.html">
-      Online GWAS
-    </a>
-
-    <a href="candidate-gene.html">
-      Candidate Gene
-    </a>
-
-    <a href="network-analysis.html" class="active">
-      Network Analysis
-    </a>
-
-  </nav>
-</header>
-
-
-<main class="network-page">
-
-  <!-- HERO -->
-
-  <section class="network-hero">
-
-    <div class="hero-content">
-
-      <div class="network-eyebrow">
-        SOYBEAN GENOMICS ATLAS · WM82.A6
-      </div>
-
-      <h1>Network Analysis</h1>
-
-      <p>
-        Explore gene relationships, co-expression patterns,
-        regulatory interactions, and network connectivity
-        within soybean.
-      </p>
-
+  <div class="card-body">
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="tabSingle" onclick="setMode('single')">
+        Single Gene Network
+      </button>
+      <button class="mode-tab" id="tabMulti" onclick="setMode('multi')">
+        Multi-Gene Network (GWAS candidates)
+      </button>
     </div>
 
-  </section>
-
-
-  <!-- SEARCH PANEL -->
-
-  <section class="network-search-panel">
-
-    <div class="panel-heading">
-
-      <div>
-        <div class="network-eyebrow">
-          NETWORK EXPLORER
-        </div>
-
-        <h2>Build a Gene Network</h2>
-
-        <p>
-          Enter a soybean gene to explore its network
-          relationships.
-        </p>
-      </div>
-
-    </div>
-
-
-    <div class="network-controls">
-
-      <div class="control-group">
-
-        <label for="geneInput">
-          Soybean Gene ID
-        </label>
-
-        <input
-          id="geneInput"
-          type="text"
-          placeholder="Example: Glyma.09G073600"
-          autocomplete="off"
-        >
-
-      </div>
-
-
-      <div class="control-group">
-
-        <label for="networkType">
-          Network Type
-        </label>
-
-        <select id="networkType">
-
-          <option value="coexpression">
-            Co-expression Network
-          </option>
-
-          <option value="interaction">
-            Gene–Gene Interaction
-          </option>
-
-          <option value="regulatory">
-            Gene Regulatory Network
-          </option>
-
-          <option value="hub">
-            Hub Gene Analysis
-          </option>
-
-        </select>
-
-      </div>
-
-
-      <div class="control-group">
-
-        <label for="correlationThreshold">
-          Correlation Threshold
-        </label>
-
-        <select id="correlationThreshold">
-
-          <option value="0.5">0.50</option>
-          <option value="0.6">0.60</option>
-          <option value="0.7" selected>0.70</option>
-          <option value="0.8">0.80</option>
-          <option value="0.9">0.90</option>
-
-        </select>
-
-      </div>
-
-
-      <div class="control-actions">
-
-        <button
-          id="buildNetwork"
-          class="network-primary-button"
-        >
-          Build Network
-        </button>
-
-        <button
-          id="clearNetwork"
-          class="network-secondary-button"
-        >
-          Clear
-        </button>
-
-      </div>
-
-    </div>
-
-
-    <div
-      id="networkStatus"
-      class="network-status"
-      role="status"
-    ></div>
-
-  </section>
-
-
-  <!-- NETWORK RESULTS -->
-
-  <section
-    id="networkResults"
-    class="network-results"
-    hidden
-  >
-
-
-    <!-- NETWORK SUMMARY -->
-
-    <div class="network-summary-grid">
-
-      <div class="summary-card">
-
-        <span class="summary-label">
-          Query Gene
-        </span>
-
-        <strong id="summaryGene">
-          —
-        </strong>
-
-      </div>
-
-
-      <div class="summary-card">
-
-        <span class="summary-label">
-          Network Type
-        </span>
-
-        <strong id="summaryType">
-          —
-        </strong>
-
-      </div>
-
-
-      <div class="summary-card">
-
-        <span class="summary-label">
-          Nodes
-        </span>
-
-        <strong id="summaryNodes">
-          —
-        </strong>
-
-      </div>
-
-
-      <div class="summary-card">
-
-        <span class="summary-label">
-          Connections
-        </span>
-
-        <strong id="summaryEdges">
-          —
-        </strong>
-
-      </div>
-
-    </div>
-
-
-    <!-- NETWORK VISUALIZATION -->
-
-    <section class="network-visual-card">
-
-      <div class="network-card-header">
-
+    <!-- Single gene -->
+    <div id="singleMode">
+      <div class="grid2">
         <div>
-
-          <div class="network-eyebrow">
-            NETWORK VISUALIZATION
-          </div>
-
-          <h2>
-            Gene Relationship Network
-          </h2>
-
+          <label>Gene ID (Glyma format)</label>
+          <input type="text" id="geneId" placeholder="e.g. Glyma.15G258200"
+            value="Glyma.15G258200">
+          <small>Candidate gene from Post-GWAS Analysis or Mutation Analysis</small>
         </div>
-
-
-        <div class="network-actions">
-
-          <button id="downloadNetwork">
-            Download Network
-          </button>
-
-        </div>
-
-      </div>
-
-
-      <div
-        id="networkCanvas"
-        class="network-canvas"
-      >
-
-        <div class="network-placeholder">
-
-          <div class="placeholder-icon">
-            ◎
-          </div>
-
-          <h3>
-            Network visualization
-          </h3>
-
-          <p>
-            Enter a soybean gene and select
-            <strong>Build Network</strong>.
-          </p>
-
-        </div>
-
-      </div>
-
-    </section>
-
-
-    <!-- NETWORK INFORMATION -->
-
-    <section class="network-info-grid">
-
-
-      <div class="network-info-card">
-
-        <div class="network-eyebrow">
-          CONNECTED GENES
-        </div>
-
-        <h2>
-          Network Members
-        </h2>
-
-        <div id="connectedGenes">
-
-          <p class="empty-message">
-            No network generated yet.
-          </p>
-
-        </div>
-
-      </div>
-
-
-      <div class="network-info-card">
-
-        <div class="network-eyebrow">
-          NETWORK STATISTICS
-        </div>
-
-        <h2>
-          Connectivity
-        </h2>
-
-        <div
-          id="networkStatistics"
-          class="statistics-list"
-        >
-
-          <div>
-            <span>Degree</span>
-            <strong>—</strong>
-          </div>
-
-          <div>
-            <span>Average correlation</span>
-            <strong>—</strong>
-          </div>
-
-          <div>
-            <span>Network density</span>
-            <strong>—</strong>
-          </div>
-
-          <div>
-            <span>Hub candidates</span>
-            <strong>—</strong>
-          </div>
-
-        </div>
-
-      </div>
-
-
-    </section>
-
-
-    <!-- EVIDENCE -->
-
-    <section class="network-evidence-card">
-
-      <div class="network-eyebrow">
-        EVIDENCE LAYERS
-      </div>
-
-      <h2>
-        Integrated Network Evidence
-      </h2>
-
-      <div class="evidence-grid">
-
-        <div class="evidence-item">
-
-          <strong>
-            Expression
-          </strong>
-
-          <span>
-            RNA-seq co-expression
-          </span>
-
-        </div>
-
-
-        <div class="evidence-item">
-
-          <strong>
-            Interaction
-          </strong>
-
-          <span>
-            Gene–gene relationships
-          </span>
-
-        </div>
-
-
-        <div class="evidence-item">
-
-          <strong>
-            Regulation
-          </strong>
-
-          <span>
-            Transcription factor relationships
-          </span>
-
-        </div>
-
-
-        <div class="evidence-item">
-
-          <strong>
-            Connectivity
-          </strong>
-
-          <span>
-            Network centrality and hub analysis
-          </span>
-
-        </div>
-
-      </div>
-
-    </section>
-
-
-  </section>
-
-
-  <!-- =========================================================
-       MULTIPLE GENE NETWORK ANALYSIS
-       Completely separate from Single Gene Network
-       ========================================================= -->
-
-  <section id="multipleGeneSection" class="multiple-gene-section">
-
-    <div class="network-search-panel multiple-gene-panel">
-
-      <div class="network-eyebrow">
-        MULTIPLE GENE ANALYSIS
-      </div>
-
-      <h2>Multiple Gene Network</h2>
-
-      <p class="network-description">
-        Enter multiple soybean genes to examine their network
-        relationships together.
-      </p>
-
-      <div class="multiple-gene-input-area">
-
-        <label for="multipleGeneInput">
-          Candidate Genes
-        </label>
-
-        <textarea
-          id="multipleGeneInput"
-          class="multiple-gene-textarea"
-          rows="6"
-          placeholder="Enter one soybean gene per line&#10;&#10;Example:&#10;Glyma.09G073600&#10;Glyma.09G073700&#10;Glyma.09G073800"
-        ></textarea>
-
-        <div id="multipleGeneCount" class="multiple-gene-count">
-          0 genes entered
-        </div>
-
-      </div>
-
-      <div class="multiple-gene-controls">
-
-        <div class="network-control-group">
-
-          <label for="multipleNetworkType">
-            Network Type
-          </label>
-
-          <select id="multipleNetworkType">
-
-            <option value="coexpression">
-              Co-expression Network
-            </option>
-
-            <option value="interaction">
-              Gene–Gene Interaction
-            </option>
-
-            <option value="regulation">
-              Gene Regulatory Network
-            </option>
-
+        <div>
+          <label>Minimum interaction score</label>
+          <select id="minScore">
+            <option value="150">0.15 — low confidence</option>
+            <option value="400" selected>0.40 — medium confidence (recommended)</option>
+            <option value="700">0.70 — high confidence</option>
+            <option value="900">0.90 — highest confidence</option>
           </select>
-
+          <small>STRING combined interaction score threshold</small>
         </div>
-
-        <div class="network-control-group">
-
-          <label for="multipleCorrelationThreshold">
-            Correlation Threshold
-          </label>
-
-          <select id="multipleCorrelationThreshold">
-
-            <option value="0.70">0.70</option>
-            <option value="0.75">0.75</option>
-            <option value="0.80" selected>0.80</option>
-            <option value="0.85">0.85</option>
-            <option value="0.90">0.90</option>
-
-          </select>
-
-        </div>
-
       </div>
-
-      <div class="multiple-gene-actions">
-
-        <button
-          id="buildMultipleGeneNetwork"
-          class="network-primary-button"
-          type="button"
-        >
-          Build Multiple Gene Network
-        </button>
-
-        <button
-          id="clearMultipleGeneNetwork"
-          class="network-secondary-button"
-          type="button"
-        >
-          Clear
-        </button>
-
+      <div class="btn-row">
+        <button class="btn btn-primary" id="runBtn">Run Network Analysis</button>
+        <button class="btn btn-secondary" id="clearBtn">Clear</button>
       </div>
-
-      <div
-        id="multipleGeneStatus"
-        class="network-status"
-        aria-live="polite"
-      ></div>
-
     </div>
 
-
-    <!-- Fresh isolated KEGG analysis -->
-
-    <div
-      id="multipleGeneKEGGFresh"
-      hidden
-    ></div>
-    <div
-      id="freshKeggDownloadActions"
-      class="fresh-kegg-actions"
-      hidden
-    >
-      <button
-        type="button"
-        id="freshKeggDownloadPNG"
-        class="fresh-kegg-download-btn"
-      >
-        Download Plot PNG
-      </button>
-
-      <button
-        type="button"
-        id="freshKeggDownloadCSV"
-        class="fresh-kegg-download-btn"
-      >
-        Download Results CSV
-      </button>
+    <!-- Multi gene -->
+    <div id="multiMode" class="hidden">
+      <div>
+        <label>Candidate Gene IDs (one per line or comma-separated, max 10)</label>
+        <textarea id="multiGenes" placeholder="Glyma.15G258200&#10;Glyma.15G258400&#10;Glyma.15G258100"></textarea>
+        <small>Paste candidate genes from your GWAS/Post-GWAS results</small>
+      </div>
+      <div style="margin-top:10px">
+        <label>Minimum interaction score</label>
+        <select id="multiScore">
+          <option value="400" selected>0.40 — medium confidence</option>
+          <option value="700">0.70 — high confidence</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="runMultiBtn">Run Multi-Gene Network</button>
+        <button class="btn btn-secondary" onclick="clearAll()">Clear</button>
+      </div>
     </div>
 
+    <div id="statusBox" class="status-box s-info hidden"></div>
+  </div>
+</div>
 
+<!-- 2. GENE INFO -->
+<div class="card hidden" id="geneInfoCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">2</span>
+    <h2>Gene information</h2>
+    <span class="desc">STRING annotation + tissue expression</span>
+  </div>
+  <div class="card-body">
+    <div class="grid2">
+      <div id="geneDetails"></div>
+      <div id="expressionPanel"></div>
+    </div>
+  </div>
+</div>
 
-    <section id="multipleGeneResults" class="multiple-gene-results" hidden>
+<!-- 3. NETWORK -->
+<div class="card hidden" id="networkCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">3</span>
+    <h2>Protein interaction network</h2>
+    <span class="desc">STRING database — Glycine max (taxon 3847)</span>
+  </div>
+  <div class="card-body">
+    <div class="metrics" id="netMetrics"></div>
+    <div class="score-legend">
+      <span><span class="score-dot" style="background:#1769aa"></span>Query gene</span>
+      <span><span class="score-dot" style="background:#2e7d32"></span>High confidence (≥0.7)</span>
+      <span><span class="score-dot" style="background:#f57f17"></span>Medium (0.4–0.7)</span>
+      <span><span class="score-dot" style="background:#90a4ae"></span>Low (&lt;0.4)</span>
+    </div>
+    <div style="position:relative;margin-top:10px">
+      <svg id="networkSvg"></svg>
+      <div id="tooltip" class="tooltip hidden"></div>
+    </div>
+    <div style="margin-top:10px;text-align:center">
+      <a id="stringLink" href="#" target="_blank"
+        style="color:#1769aa;font-size:.82em;text-decoration:none">
+        🔗 View full network on STRING database →
+      </a>
+    </div>
+  </div>
+</div>
 
-      <div class="multiple-gene-summary">
+<!-- 4. ENRICHMENT -->
+<div class="card hidden" id="enrichCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#e8f4fd;color:#1769aa">4</span>
+    <h2>Functional enrichment</h2>
+    <span class="desc">GO terms, KEGG pathways, InterPro domains</span>
+  </div>
+  <div class="card-body">
+    <div id="enrichContent"></div>
+  </div>
+</div>
 
-        <div class="network-summary-card">
+</div>
+<div id="tooltipDiv" style="position:fixed;background:#1a1a2e;color:#fff;
+  padding:8px 12px;border-radius:6px;font-size:.78em;pointer-events:none;
+  max-width:250px;line-height:1.5;z-index:1000" class="hidden"></div>
 
-          <span class="network-eyebrow">
-            CANDIDATE GENES
-          </span>
+<script>
+const API="/api/network";
+const $=id=>document.getElementById(id);
+let _mode="single", _result=null;
 
-          <strong id="multipleGeneResultCount">
-            0
-          </strong>
+function show(id){$(id).classList.remove("hidden")}
+function hide(id){$(id).classList.add("hidden")}
+function setStatus(msg,type="info"){
+  const el=$("statusBox");
+  el.textContent=msg;
+  el.className="status-box s-"+type;
+  show("statusBox");
+}
 
-        </div>
+function setMode(m){
+  _mode=m;
+  $("tabSingle").classList.toggle("active",m==="single");
+  $("tabMulti").classList.toggle("active",m==="multi");
+  $("singleMode").classList.toggle("hidden",m!=="single");
+  $("multiMode").classList.toggle("hidden",m!=="multi");
+}
 
-        <div class="network-summary-card">
+// Pre-fill from sessionStorage
+window.addEventListener("load",()=>{
+  const g=sessionStorage.getItem("network_gene_id");
+  if(g) $("geneId").value=g;
+  const mg=sessionStorage.getItem("network_gene_ids");
+  if(mg){$("multiGenes").value=mg;setMode("multi");}
+});
 
-          <span class="network-eyebrow">
-            RELATIONSHIPS
-          </span>
+const CAT_COLORS={
+  "Process":"#2e7d32","Component":"#1769aa","Function":"#e65100",
+  "KEGG":"#b71c1c","Keyword":"#7b1fa2","InterPro":"#00838f",
+  "Pfam":"#5c6bc0","SMART":"#f57f17","NetworkNeighborAL":"#78909c",
+  "RCTM":"#546e7a"
+};
 
-          <strong id="multipleGeneRelationshipCount">
-            0
-          </strong>
+$("runBtn").onclick=async()=>{
+  const geneId=$("geneId").value.trim();
+  const minScore=$("minScore").value;
+  if(!geneId){setStatus("Enter a gene ID","err");return;}
+  ["geneInfoCard","networkCard","enrichCard"].forEach(hide);
+  $("runBtn").disabled=true;
+  setStatus(`Querying STRING database for ${geneId}…`);
+  try{
+    const form=new FormData();
+    form.append("gene_id",geneId);
+    form.append("min_score",minScore);
+    form.append("max_nodes","25");
+    const resp=await fetch(API+"/analyze",{method:"POST",body:form});
+    const data=await resp.json();
+    if(!resp.ok||data.error) throw new Error(data.error||"Analysis failed");
+    _result=data;
+    setStatus(`✓ ${data.string_found?"Found in STRING — ":"Not in STRING — "}${data.edge_count||0} interactions · ${data.enrichment?.length||0} enrichment terms`,"ok");
+    renderAll(data);
+  }catch(e){setStatus("Error: "+e.message,"err");}
+  finally{$("runBtn").disabled=false;}
+};
 
-        </div>
+$("runMultiBtn").onclick=async()=>{
+  const genes=$("multiGenes").value.trim();
+  const minScore=$("multiScore").value;
+  if(!genes){setStatus("Enter gene IDs","err");return;}
+  ["geneInfoCard","networkCard","enrichCard"].forEach(hide);
+  $("runMultiBtn").disabled=true;
+  setStatus("Querying STRING for multiple genes…");
+  try{
+    const form=new FormData();
+    form.append("gene_ids",genes);
+    form.append("min_score",minScore);
+    const resp=await fetch(API+"/multi",{method:"POST",body:form});
+    const data=await resp.json();
+    if(!resp.ok||data.error) throw new Error(data.error||"Analysis failed");
+    _result=data;
+    setStatus(`✓ ${data.found_count}/${data.total_count} genes found in STRING · ${data.network?.length||0} interactions`,"ok");
+    renderMulti(data);
+  }catch(e){setStatus("Error: "+e.message,"err");}
+  finally{$("runMultiBtn").disabled=false;}
+};
 
-        <div class="network-summary-card">
+function clearAll(){
+  $("geneId").value="";$("multiGenes").value="";
+  hide("statusBox");
+  ["geneInfoCard","networkCard","enrichCard"].forEach(hide);
+  _result=null;
+}
+$("clearBtn").onclick=clearAll;
 
-          <span class="network-eyebrow">
-            NETWORK DENSITY
-          </span>
+/* ── Render single gene ── */
+function renderAll(r){
+  renderGeneInfo(r);
+  if(r.network?.length) renderNetwork(r.network, r.string_name||r.gene_id, r);
+  if(r.enrichment?.length) renderEnrichment(r.enrichment);
+  show("geneInfoCard");
+  if(r.network?.length) show("networkCard");
+  if(r.enrichment?.length) show("enrichCard");
+  $("geneInfoCard").scrollIntoView({behavior:"smooth"});
+}
 
-          <strong id="multipleGeneDensity">
-            —
-          </strong>
+function renderGeneInfo(r){
+  // Gene details
+  const gi=r.gene_info||{};
+  $("geneDetails").innerHTML=`
+    <div style="background:#e8f4fd;border-radius:8px;padding:14px;border-left:4px solid #1769aa;margin-bottom:12px">
+      <div style="font-size:.78em;color:#1769aa;font-weight:600;margin-bottom:4px">CANDIDATE GENE</div>
+      <div style="font-size:1.1em;font-weight:700;color:#1a1a2e">${r.gene_id}</div>
+      ${r.annotation?`<div style="font-size:.82em;color:#555;margin-top:4px">${r.annotation}</div>`:""}
+      ${r.string_id?`<div style="font-size:.78em;color:#888;margin-top:4px">STRING: ${r.string_id}</div>`:""}
+      ${gi.chrom?`<div style="font-size:.78em;color:#888;margin-top:2px">
+        ${gi.chrom} ${gi.start?.toLocaleString()}–${gi.end?.toLocaleString()} (${gi.strand}) · ${(gi.length/1000).toFixed(1)}kb
+      </div>`:""}
+    </div>
+    <div style="font-size:.82em;color:#555;line-height:1.6">
+      <b>Network:</b> ${r.edge_count||0} interactions with ${r.node_count||0} proteins<br>
+      <b>Data source:</b> STRING v12.0 (Glycine max, taxon 3847)<br>
+      <b>Score threshold:</b> ${r.min_score||400}
+    </div>`;
 
-        </div>
-
+  // Expression
+  const expr=r.expression||{};
+  const tissues=expr.tissues||[];
+  const vals=expr.values||[];
+  const maxVal=Math.max(...vals,1);
+  if(tissues.length){
+    $("expressionPanel").innerHTML=`
+      <div style="font-size:.85em;font-weight:600;color:#333;margin-bottom:10px">
+        Tissue expression (TPM)
       </div>
-
-
-      <section class="network-visual-card multiple-gene-visual-card">
-
-        <div class="network-card-header">
-
-          <div>
-
-            <div class="network-eyebrow">
-              MULTIPLE GENE NETWORK
-            </div>
-
-            <h3>
-              Candidate Gene Relationships
-            </h3>
-
-          </div>
-
-          <div class="network-actions">
-
-            <button
-              id="fitMultipleGeneNetwork"
-              type="button"
-            >
-              Fit Network
-            </button>
-
-            <button
-              id="resetMultipleGeneNetwork"
-              type="button"
-            >
-              Reset Layout
-            </button>
-
-          </div>
-
-        </div>
-
-        <div
-          id="multipleGeneCanvas"
-          class="network-canvas multiple-gene-canvas"
-        >
-
-          <div class="network-placeholder">
-
-            <strong>
-              Multiple gene network
-            </strong>
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-      <section class="multiple-gene-connectivity-card">
-
-        <div class="network-eyebrow">
-          CONNECTIVITY
-        </div>
-
-        <h3>
-          Candidate Gene Connectivity
-        </h3>
-
-        <p>
-          Connectivity describes how many displayed relationships
-          each candidate has within the current network.
-        </p>
-
-        <div class="multiple-gene-table-wrapper">
-
-          <table class="multiple-gene-table">
-
-            <thead>
-              <tr>
-                <th>Gene</th>
-                <th>Connections</th>
-                <th>Connectivity</th>
-              </tr>
-            </thead>
-
-            <tbody id="multipleGeneConnectivityBody"></tbody>
-
-          </table>
-
-        </div>
-
-      </section>
-
-
-
-      <!-- Candidate Network Fingerprint -->
-
-      <section class="multiple-gene-analysis-card">
-
-        <div class="network-eyebrow">
-          CANDIDATE NETWORK FINGERPRINT
-        </div>
-
-        <h3>
-          Candidate Network Architecture
-        </h3>
-
-        <p>
-          This summarizes how the submitted candidate genes
-          are organized within the displayed network.
-        </p>
-
-        <div
-          id="multipleGeneFingerprint"
-          class="multiple-gene-fingerprint"
-        ></div>
-
-      </section>
-
-
-      <!-- Modules / Shared Neighbors / Bridges -->
-
-      <div class="multiple-gene-analysis-grid">
-
-        <section class="multiple-gene-analysis-card">
-
-          <div class="network-eyebrow">
-            CANDIDATE MODULES
-          </div>
-
-          <h3>
-            Network Modules
-          </h3>
-
-          <p>
-            Groups of candidate genes that are connected
-            within the current network.
-          </p>
-
-          <div id="multipleGeneModules"></div>
-
-        </section>
-
-
-        <section class="multiple-gene-analysis-card">
-
-          <div class="network-eyebrow">
-            SHARED NETWORK NEIGHBORHOOD
-          </div>
-
-          <h3>
-            Shared Network Genes
-          </h3>
-
-          <p>
-            Genes connected to multiple members of the
-            submitted candidate set.
-          </p>
-
-          <div id="multipleGeneSharedNeighbors"></div>
-
-        </section>
-
-
-        <section class="multiple-gene-analysis-card">
-
-          <div class="network-eyebrow">
-            BRIDGE ANALYSIS
-          </div>
-
-          <h3>
-            Bridge Candidates
-          </h3>
-
-          <p>
-            Candidate genes that connect different parts
-            of the candidate network.
-          </p>
-
-          <div id="multipleGeneBridges"></div>
-
-        </section>
-
-
-        <section class="multiple-gene-analysis-card">
-
-          <div class="network-eyebrow">
-            CANDIDATE ARCHITECTURE
-          </div>
-
-          <h3>
-            Network Structure
-          </h3>
-
-          <p>
-            Use the network to examine candidate modules,
-            shared neighbors, and connections between
-            candidate groups.
-          </p>
-
-          <div
-            id="multipleGeneArchitectureText"
-          >
-            Build the network to calculate candidate architecture.
-          </div>
-
-        </section>
-
+      ${tissues.map((t,i)=>{
+        const v=vals[i]||0;
+        const pct=Math.round(v/maxVal*100);
+        return `<div class="expr-bar-wrap">
+          <span class="expr-bar-label">${t}</span>
+          <span class="expr-bar" style="width:${Math.max(pct,2)}px;
+            background:${v>5?"#1769aa":v>0?"#90caf9":"#e1e5e9"}"></span>
+          <span class="expr-val">${v.toFixed(2)}</span>
+        </div>`;
+      }).join("")}
+      ${expr.max_tissue?`<div style="margin-top:8px;font-size:.78em;color:#1769aa">
+        Highest: <b>${expr.max_tissue}</b> (${expr.max_value?.toFixed(2)} TPM)
+      </div>`:""}`;
+  }
+}
+
+/* ── D3 network graph ── */
+function renderNetwork(edges, queryName, r){
+  const svg=d3.select("#networkSvg");
+  svg.selectAll("*").remove();
+  const W=svg.node().clientWidth||900;
+  const H=500;
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+
+  // Build nodes and links
+  const nodeSet=new Set();
+  nodeSet.add(queryName);
+  edges.forEach(e=>{nodeSet.add(e.source);nodeSet.add(e.target);});
+  const nodes=[...nodeSet].map(id=>({id,isQuery:id===queryName}));
+  const links=edges.map(e=>({
+    source:e.source,target:e.target,score:e.score,
+    strong:e.score>=0.7
+  }));
+
+  const sim=d3.forceSimulation(nodes)
+    .force("link",d3.forceLink(links).id(d=>d.id).distance(80))
+    .force("charge",d3.forceManyBody().strength(-200))
+    .force("center",d3.forceCenter(W/2,H/2))
+    .force("collision",d3.forceCollide(25));
+
+  const g=svg.append("g");
+
+  // Zoom
+  svg.call(d3.zoom().scaleExtent([0.3,3])
+    .on("zoom",e=>g.attr("transform",e.transform)));
+
+  // Links
+  const link=g.append("g").selectAll("line")
+    .data(links).join("line")
+    .attr("class",d=>d.strong?"link strong":"link")
+    .attr("stroke-width",d=>d.strong?2.5:1.5)
+    .attr("stroke",d=>d.score>=0.7?"#1769aa":d.score>=0.4?"#f57f17":"#ccc");
+
+  // Nodes
+  const node=g.append("g").selectAll("g")
+    .data(nodes).join("g")
+    .attr("class","node")
+    .call(d3.drag()
+      .on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y;})
+      .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y;})
+      .on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0);d.fx=null;d.fy=null;}));
+
+  node.append("circle")
+    .attr("r",d=>d.isQuery?16:10)
+    .attr("fill",d=>d.isQuery?"#1769aa":"#90caf9")
+    .attr("stroke",d=>d.isQuery?"#0d47a1":"#1769aa");
+
+  node.append("text")
+    .attr("dy","3px")
+    .attr("text-anchor","middle")
+    .style("font-size",d=>d.isQuery?"10px":"9px")
+    .style("fill",d=>d.isQuery?"#fff":"#333")
+    .text(d=>d.id.length>12?d.id.slice(-8):d.id);
+
+  // Tooltip
+  const tip=$("tooltipDiv");
+  node.on("mouseover",(e,d)=>{
+    const edge=edges.find(x=>x.source===d.id||x.target===d.id);
+    tip.innerHTML=`<b>${d.id}</b>${d.isQuery?"<br><i>Query gene</i>":""}
+      ${edge?`<br>Score: ${edge.score}`:""}`;
+    tip.classList.remove("hidden");
+  }).on("mousemove",e=>{
+    tip.style.left=(e.clientX+12)+"px";
+    tip.style.top=(e.clientY-28)+"px";
+  }).on("mouseleave",()=>tip.classList.add("hidden"));
+
+  sim.on("tick",()=>{
+    link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y)
+        .attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
+    node.attr("transform",d=>`translate(${d.x},${d.y})`);
+  });
+
+  // Metrics
+  $("netMetrics").innerHTML=[
+    ["Proteins",nodes.length,"#1769aa"],
+    ["Interactions",edges.length,"#2e7d32"],
+    ["High confidence",edges.filter(e=>e.score>=0.7).length,"#b71c1c"],
+    ["Data source","STRING v12","#555"],
+  ].map(([l,v,c])=>`<div class="metric">
+    <div class="metric-val" style="color:${c}">${v}</div>
+    <div class="metric-lbl">${l}</div>
+  </div>`).join("");
+
+  // STRING link
+  const sid=r.string_id||"";
+  if(sid){
+    $("stringLink").href=`https://string-db.org/network/${sid}`;
+  }
+}
+
+/* ── Enrichment table ── */
+function renderEnrichment(enrichment){
+  // Group by category
+  const cats={};
+  enrichment.forEach(e=>{
+    if(!cats[e.category]) cats[e.category]=[];
+    cats[e.category].push(e);
+  });
+
+  const catOrder=["Process","Function","Component","KEGG","Pfam","InterPro","Keyword","NetworkNeighborAL","RCTM"];
+  const ordered=[...catOrder,...Object.keys(cats).filter(c=>!catOrder.includes(c))];
+
+  let html="";
+  for(const cat of ordered){
+    if(!cats[cat]) continue;
+    const color=CAT_COLORS[cat]||"#607d8b";
+    html+=`<div style="margin-bottom:16px">
+      <div style="font-weight:700;color:${color};font-size:.88em;margin-bottom:8px;
+        padding:4px 10px;background:${color}22;border-radius:5px;display:inline-block">
+        ${cat}
       </div>
+      <table class="enrich-table"><thead>
+        <tr><th>Term</th><th>Description</th><th>Genes</th><th>FDR</th><th>Significance</th></tr>
+      </thead><tbody>
+      ${cats[cat].sort((a,b)=>a.fdr-b.fdr).map(e=>{
+        const fdrStr=e.fdr<0.001?e.fdr.toExponential(1):e.fdr.toFixed(3);
+        const barW=Math.round((1-Math.min(e.fdr*100,1))*80);
+        return `<tr>
+          <td style="font-family:monospace;font-size:.82em;color:#1769aa">${e.term||"—"}</td>
+          <td>${e.description||"—"}</td>
+          <td style="text-align:center;font-weight:600">${e.genes}</td>
+          <td style="font-family:monospace;font-size:.82em">${fdrStr}</td>
+          <td><span class="fdr-bar" style="width:${barW}px;
+            background:${e.fdr<0.001?"#b71c1c":e.fdr<0.01?"#e65100":"#f57f17"}"></span>
+          </td></tr>`;
+      }).join("")}
+      </tbody></table></div>`;
+  }
+  $("enrichContent").innerHTML=html||"<p style='color:#888'>No enrichment terms found.</p>";
+}
 
-
-      <section class="multiple-gene-interpretation-card">
-
-        <div class="network-eyebrow">
-          NETWORK INTERPRETATION
-        </div>
-
-        <h3>
-          How to Read This Network
-        </h3>
-
-        <div
-          id="multipleGeneInterpretation"
-          class="multiple-gene-interpretation"
-        >
-          Build a multiple gene network to see
-          the network structure and connectivity.
-        </div>
-
-      </section>
-
-
-      <section class="multiple-gene-evidence-card">
-
-        <div class="network-eyebrow">
-          SCIENTIFIC CONTEXT
-        </div>
-
-        <h3>
-          Interpretation of Network Relationships
-        </h3>
-
-        <p>
-          Network connectivity describes the relationships displayed
-          by the selected network model. A connection by itself does
-          not establish a physical interaction, regulatory relationship,
-          causal relationship, or biological function.
-        </p>
-
-        <p>
-          Biological interpretation should be based on the underlying
-          expression, interaction, regulatory, or other validated
-          evidence used to construct the network.
-        </p>
-
-      </section>
-
-    </section>
-
-  </section>
-
-
-</main>
-
-
-<script src="https://unpkg.com/cytoscape@3.31.2/dist/cytoscape.min.js"></script>
-<script src="js/network-analysis.js"></script>
-<script src="js/multiple-gene-network.js"></script>
-<!-- OLD GWAS UPGRADE DISABLED: replaced by isolated modules -->
-<!-- <script src="js/multiple-gene-gwas-upgrade.js"></script> -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="js/multiple-gene-kegg.js"></script>
-
+/* ── Multi-gene render ── */
+function renderMulti(r){
+  // Show gene info for all genes
+  $("geneInfoCard").querySelector(".card-hdr h2").textContent="Gene information ("+r.genes.length+" genes)";
+  $("geneDetails").innerHTML=r.genes.map(g=>`
+    <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;
+      background:${g.found?"#e8f4fd":"#f5f5f5"};border-radius:7px;margin:4px 0;
+      border-left:3px solid ${g.found?"#1769aa":"#ccc"}">
+      <span style="font-weight:700;font-size:.88em">${g.gene_id}</span>
+      <span style="font-size:.78em;color:#555">${g.annotation||"Not in STRING"}</span>
+      ${g.found?`<span style="background:#2e7d32;color:#fff;padding:1px 6px;
+        border-radius:4px;font-size:.72em;margin-left:auto">Found</span>`:
+        `<span style="background:#ccc;color:#555;padding:1px 6px;
+        border-radius:4px;font-size:.72em;margin-left:auto">Not found</span>`}
+    </div>`).join("");
+  $("expressionPanel").innerHTML=`
+    <div style="font-size:.85em;color:#555">
+      <b>${r.found_count}</b> of <b>${r.total_count}</b> genes found in STRING database
+    </div>`;
+  show("geneInfoCard");
+  if(r.network?.length){renderNetwork(r.network,"Query",r);show("networkCard");}
+  if(r.enrichment?.length){renderEnrichment(r.enrichment);show("enrichCard");}
+  $("geneInfoCard").scrollIntoView({behavior:"smooth"});
+}
+</script>
 </body>
 </html>
