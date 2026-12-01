@@ -284,17 +284,154 @@ def guilt_by_association():
 
     trait_correlations.sort(key=lambda x:-(x["correlation"] or 0))
 
+    # Data quality assessment
+    expressed_tissues = sum(1 for v in query_expr if v > 0.1)
+    max_tpm = max(query_expr) if query_expr else 0
+    is_reliable = expressed_tissues >= 3  # need ≥3 tissues for meaningful correlation
+
+    # Filter artifact correlations (r=1.0 or r=-1.0)
+    meaningful_tfs = [t for t in tf_coexpr
+                      if t["correlation"] is not None
+                      and abs(t["correlation"]) < 0.999
+                      and abs(t["correlation"]) >= r_threshold]
+    meaningful_tfs.sort(key=lambda x:-abs(x["correlation"]))
+
+    quality_msg = (
+        f"Gene expressed in {expressed_tissues}/7 tissues (max={max_tpm:.1f} TPM). "
+        + ("Co-expression results are RELIABLE — broadly expressed gene." if is_reliable
+           else "Co-expression results UNRELIABLE — too few expressed tissues. "
+                "Need ≥20 RNA-seq conditions for meaningful analysis.")
+    )
+
     return jsonify({
-        "gene_id":           gene_id,
-        "is_tf":             bool(query_family),
-        "family":            query_family,
-        "tissues":           _tissues,
-        "expression":        query_expr,
-        "tf_coexpressed":    tf_coexpr[:top_n],
-        "tf_coexpr_count":   len(tf_coexpr),
-        "trait_correlations": trait_correlations,
-        "r_threshold":       r_threshold,
-        "note": "7-tissue dataset — correlations meaningful only for broadly-expressed genes"
+        "gene_id":              gene_id,
+        "is_tf":                bool(query_family),
+        "family":               query_family,
+        "tissues":              _tissues,
+        "expression":           query_expr,
+        "expressed_tissues":    expressed_tissues,
+        "max_tpm":              round(max_tpm,2),
+        "is_reliable":          is_reliable,
+        "quality_message":      quality_msg,
+        "tf_coexpressed":       tf_coexpr[:top_n],
+        "meaningful_tfs":       meaningful_tfs[:top_n],
+        "tf_coexpr_count":      len(tf_coexpr),
+        "meaningful_tf_count":  len(meaningful_tfs),
+        "trait_correlations":   trait_correlations,
+        "r_threshold":          r_threshold,
+        "note": "7-tissue dataset (Libault et al. 2010). Reliable only for broadly-expressed genes (≥3 tissues)."
+    })
+
+
+@app.post("/multi_tf")
+def multi_tf():
+    """TF analysis for multiple GWAS candidate genes"""
+    load_all()
+    genes_raw   = request.form.get("gene_ids","").strip()
+    window      = int(request.form.get("window_mb","2")) * 1_000_000
+    trait       = request.form.get("trait","oil")
+    r_threshold = float(request.form.get("r_threshold","0.3"))
+
+    if not genes_raw:
+        return jsonify({"error":"gene_ids required"}),400
+
+    gene_ids = [g.strip() for g in genes_raw.replace(",","\n").split("\n") if g.strip()]
+    if len(gene_ids)>10:
+        return jsonify({"error":"Maximum 10 genes"}),400
+
+    KNOWN = {
+        "oil":     {"WRI1":"Glyma.19G024400","LEC1":"Glyma.11G213400",
+                    "FAD2":"Glyma.19G147900","Oleosin":"Glyma.03G098600"},
+        "flowering":{"GIGANTEA":"Glyma.16G044600","FT":"Glyma.16G150700"},
+        "protein": {"LEC1":"Glyma.11G213400"},
+    }
+
+    results = []
+    shared_region_tfs = {}  # tf_gene_id → count
+
+    for gene_id in gene_ids:
+        pos_info = _gene_pos.get(gene_id,{})
+        family   = _tf_list.get(gene_id)
+        ann      = pos_info.get("annotation","")
+        is_tf_ann= any(x in ann.lower() for x in
+            ["transcription","zinc finger","homeobox","myb","wrky",
+             "bzip","bhlh","mads","cct","constans","nac","gras"])
+        if not family and is_tf_ann:
+            if "cct" in ann.lower() or "constans" in ann.lower():
+                family = "CO-like (CCT domain)"
+
+        chrom = pos_info.get("chrom","")
+        pos   = pos_info.get("start",0)
+        expr  = _gene_expr.get(gene_id,[])
+
+        # Regional TFs
+        reg_tfs = []
+        for gid,gpos in _gene_pos.items():
+            if gpos["chrom"]!=chrom: continue
+            dist = gpos["start"]-pos
+            if abs(dist)>window: continue
+            if gid==gene_id: continue
+            tf_fam = _tf_list.get(gid)
+            if tf_fam:
+                g_expr = _gene_expr.get(gid,[])
+                cor = pearson(expr,g_expr) if (expr and g_expr) else None
+                reg_tfs.append({
+                    "gene_id":gid,"family":tf_fam,
+                    "color":TF_COLORS.get(tf_fam,"#607d8b"),
+                    "distance":dist,"correlation":cor,
+                    "annotation":gpos.get("annotation","")[:60]
+                })
+                shared_region_tfs[gid] = shared_region_tfs.get(gid,0)+1
+
+        # Pairwise r with other query genes
+        pairwise = {}
+        for other in gene_ids:
+            if other==gene_id: continue
+            oe = _gene_expr.get(other,[])
+            pairwise[other] = pearson(expr,oe) if (expr and oe) else None
+
+        # Guilt-by-association
+        guilt = {}
+        for name,gid in KNOWN.get(trait,KNOWN["oil"]).items():
+            ge = _gene_expr.get(gid,[])
+            guilt[name] = {"gene_id":gid,"r":pearson(expr,ge) if (expr and ge) else None}
+
+        results.append({
+            "gene_id":        gene_id,
+            "is_tf":          bool(family or is_tf_ann),
+            "family":         family,
+            "color":          TF_COLORS.get(family or "","#607d8b"),
+            "annotation":     ann[:80],
+            "position":       pos_info,
+            "expression":     expr,
+            "regional_tfs":   sorted(reg_tfs,key=lambda x:abs(x["distance"]))[:20],
+            "regional_count": len(reg_tfs),
+            "pairwise_r":     pairwise,
+            "guilt":          guilt,
+        })
+
+    # Shared TFs (near ≥2 query genes)
+    shared_tfs = [
+        {"gene_id":gid,"count":cnt,
+         "family":_tf_list.get(gid,""),
+         "annotation":_gene_pos.get(gid,{}).get("annotation","")[:60]}
+        for gid,cnt in shared_region_tfs.items() if cnt>1
+    ]
+    shared_tfs.sort(key=lambda x:-x["count"])
+
+    # TF family summary
+    all_fams = {}
+    for r in results:
+        for t in r["regional_tfs"]:
+            all_fams[t["family"]] = all_fams.get(t["family"],0)+1
+
+    return jsonify({
+        "genes":       results,
+        "shared_tfs":  shared_tfs[:20],
+        "tf_families": sorted(all_fams.items(),key=lambda x:-x[1]),
+        "total_genes": len(gene_ids),
+        "trait":       trait,
+        "tissues":     _tissues,
     })
 
 if __name__=="__main__":
