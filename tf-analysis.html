@@ -659,12 +659,24 @@ function renderGuilt(){
   const g=_guilt;
   const tf=_tf;
 
+  // Quality assessment from API
+  const reliable = g.is_reliable !== undefined ? g.is_reliable : _guilt?.is_reliable;
+  const qualMsg  = g.quality_message || _guilt?.quality_message || "";
+  const expTiss  = g.expressed_tissues !== undefined ? g.expressed_tissues : _guilt?.expressed_tissues;
+  const meanTFs  = g.meaningful_tf_count !== undefined ? g.meaningful_tf_count : _guilt?.meaningful_tf_count;
+
+  const qualColor = reliable ? "#e8f7ed" : "#fff8e1";
+  const qualBorder= reliable ? "#2e7d32" : "#ffc107";
+  const qualIcon  = reliable ? "✓" : "⚠";
+
   let html=`
-    <div class="warn-box" style="margin-bottom:16px">
-      <b>Note:</b> Co-expression based on 7 tissue types (Libault et al. 2010). 
-      SAM-specific genes may show artifactual r=1.0 correlations.
-      Meaningful for broadly-expressed genes. For a fuller analysis,
-      a larger expression dataset (≥20 conditions) is recommended.
+    <div style="padding:10px 14px;background:${qualColor};border-radius:8px;
+      border-left:4px solid ${qualBorder};margin-bottom:16px;font-size:.82em;line-height:1.5">
+      <b>${qualIcon} Data quality:</b> ${qualMsg}
+      ${!reliable?`<br><b>Recommendation:</b> Download additional RNA-seq data from 
+        <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE61857" target="_blank" 
+        style="color:#1769aa">GEO GSE61857</a> (soybean developmental atlas, 24 conditions) 
+        for reliable co-expression analysis.`:""}
     </div>`;
 
   // Known trait gene correlations
@@ -692,19 +704,22 @@ function renderGuilt(){
   });
   html+=`</tbody></table>`;
 
-  // Co-expressed TFs
-  const realCoexpr=g.tf_coexpressed.filter(t=>t.correlation!==null&&t.correlation!==1.0&&Math.abs(t.correlation)>=0.5);
+  // Use meaningful_tfs from API (already filtered for artifacts)
+  const meaningfulTFs = g.meaningful_tfs || 
+    (g.tf_coexpressed||[]).filter(t=>t.correlation!==null&&Math.abs(t.correlation)<0.999&&Math.abs(t.correlation)>=0.5);
+  const totalTFs = g.tf_coexpr_count || 0;
   html+=`<div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:10px">
-    Co-expressed TFs (r≥${$("rThresh").value}, excluding r=1.0 artifacts): 
-    <span style="color:#7b1fa2">${realCoexpr.length} meaningful</span> 
-    of ${g.tf_coexpr_count} total
+    Co-expressed TFs (r≥${$("rThresh").value}, artifact-filtered): 
+    <span style="color:${reliable?"#7b1fa2":"#f57f17"}">${meaningfulTFs.length} meaningful</span> 
+    of ${totalTFs} total
+    ${!reliable?`<span style="color:#f57f17;font-size:.85em"> — reliability limited by expression data</span>`:""}
   </div>`;
 
-  if(realCoexpr.length){
+  if(meaningfulTFs.length){
     html+=`<table class="tf-table"><thead><tr>
       <th>TF Gene</th><th>Family</th><th>Pearson r</th><th>Annotation</th>
     </tr></thead><tbody>`;
-    realCoexpr.slice(0,20).forEach(t=>{
+    meaningfulTFs.slice(0,20).forEach(t=>{
       html+=`<tr>
         <td style="font-family:monospace;font-size:.82em">${t.gene_id}</td>
         <td>${tfBadge(t.family)}</td>
