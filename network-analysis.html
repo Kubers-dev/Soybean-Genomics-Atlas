@@ -573,7 +573,10 @@ function renderNetwork(edges, queryName, r){
 
   // Build nodes and links
   const nodeSet=new Set();
-  nodeSet.add(queryName);
+  // Only add generic queryName for single-gene mode
+  if(!r.query_node_names || r.query_node_names.length===0){
+    nodeSet.add(queryName);
+  }
   edges.forEach(e=>{nodeSet.add(e.source);nodeSet.add(e.target);});
   // Build query name → gene_id map for labels
   const queryNameMap={};
@@ -656,9 +659,13 @@ function renderNetwork(edges, queryName, r){
     .style("font-size",d=>d.isQuery?"10px":"9px")
     .style("fill",d=>d.isQuery?"#fff":"#333")
     .text(d=>{
-      if(d.isQuery && d.geneId) return d.geneId.slice(-8);
+      if(d.isQuery && d.geneId){
+        // Show Glyma.15G258200 as "15G258200"
+        const m=d.geneId.match(/(\d+G\d+)/);
+        return m?m[1].slice(-9):d.geneId.slice(-9);
+      }
       const id=d.id.replace("_SOYBN","").replace("GLYMA_","");
-      return id.length>8?id.slice(-8):id;
+      return id.length>10?id.slice(-9):id;
     });
 
   // Tooltip
