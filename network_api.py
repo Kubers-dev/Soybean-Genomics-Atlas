@@ -385,24 +385,43 @@ def multi_gene():
         sm = find_string_id_full(gene_id)
         expr = get_expression(gene_id)
         info = get_gene_info(gene_id)
-        if sm:
-            string_ids.append(sm.get("stringId","").split(".")[-1])
+        string_id = sm.get("stringId") if sm else None
+        # Only add to STRING query if we have a valid stringId
+        if sm and string_id:
+            sid_short = string_id.split(".")[-1] if "." in string_id else string_id
+            string_ids.append(sid_short)
             results.append({
-                "gene_id":    gene_id,
-                "string_id":  sm.get("stringId",""),
+                "gene_id":     gene_id,
+                "string_id":   string_id,
                 "string_name": sm.get("preferredName",""),
-                "annotation": sm.get("annotation","") or sm.get("gff3_annotation",""),
-                "source":     sm.get("source",""),
-                "found":      True,
-                "expression": expr,
-                "gene_info":  info
+                "annotation":  sm.get("annotation","") or sm.get("gff3_annotation",""),
+                "source":      sm.get("source",""),
+                "found":       True,
+                "expression":  expr,
+                "gene_info":   info
+            })
+        elif sm and sm.get("annotation"):
+            # Found annotation but no STRING ID
+            results.append({
+                "gene_id":     gene_id,
+                "string_id":   None,
+                "string_name": "",
+                "annotation":  sm.get("annotation",""),
+                "source":      "annotation_only",
+                "found":       False,
+                "expression":  expr,
+                "gene_info":   info
             })
         else:
             results.append({
-                "gene_id": gene_id,
-                "found": False,
+                "gene_id":    gene_id,
+                "string_id":  None,
+                "string_name": "",
+                "annotation": "",
+                "source":     "not_found",
+                "found":      False,
                 "expression": expr,
-                "gene_info": info
+                "gene_info":  info
             })
 
     if not string_ids:
