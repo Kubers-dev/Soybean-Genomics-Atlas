@@ -43,7 +43,7 @@ small{color:#777;font-size:.78em;display:block;margin-top:3px}
 .metric-val{font-size:1.4em;font-weight:700;color:#1a1a2e}
 .metric-lbl{font-size:.72em;color:#777;text-transform:uppercase;margin-top:3px}
 /* Network graph */
-#networkSvg{width:100%;height:500px;background:#f9fafb;border-radius:8px;border:1px solid #e1e5e9}
+#networkSvg{width:100%;height:600px;background:#f9fafb;border-radius:8px;border:1px solid #e1e5e9}
 .node circle{stroke:#fff;stroke-width:2px;cursor:pointer}
 .node text{font-size:11px;fill:#333;pointer-events:none}
 .link{stroke:#ccc;stroke-opacity:.6}
@@ -568,7 +568,7 @@ function renderNetwork(edges, queryName, r){
   const svg=d3.select("#networkSvg");
   svg.selectAll("*").remove();
   const W=svg.node().clientWidth||900;
-  const H=500;
+  const H=600;
   svg.attr("viewBox",`0 0 ${W} ${H}`);
 
   // Build nodes and links
@@ -593,10 +593,12 @@ function renderNetwork(edges, queryName, r){
 
   _sim=null; _netLinks=links; _netNodes=nodes; _netResult=r;
   const sim=d3.forceSimulation(nodes)
-    .force("link",d3.forceLink(links).id(d=>d.id).distance(80))
-    .force("charge",d3.forceManyBody().strength(-200))
+    .force("link",d3.forceLink(links).id(d=>d.id).distance(100))
+    .force("charge",d3.forceManyBody().strength(-300))
     .force("center",d3.forceCenter(W/2,H/2))
-    .force("collision",d3.forceCollide(25));
+    .force("x",d3.forceX(W/2).strength(0.05))
+    .force("y",d3.forceY(H/2).strength(0.05))
+    .force("collision",d3.forceCollide(d=>d.isQuery?30:20));
 
   const g=svg.append("g");
 
