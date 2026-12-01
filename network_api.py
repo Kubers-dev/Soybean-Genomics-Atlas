@@ -388,12 +388,14 @@ def multi_gene():
         if sm:
             string_ids.append(sm.get("stringId","").split(".")[-1])
             results.append({
-                "gene_id": gene_id,
-                "string_id": sm.get("stringId",""),
-                "annotation": sm.get("annotation",""),
-                "found": True,
+                "gene_id":    gene_id,
+                "string_id":  sm.get("stringId",""),
+                "string_name": sm.get("preferredName",""),
+                "annotation": sm.get("annotation","") or sm.get("gff3_annotation",""),
+                "source":     sm.get("source",""),
+                "found":      True,
                 "expression": expr,
-                "gene_info": info
+                "gene_info":  info
             })
         else:
             results.append({
@@ -412,13 +414,22 @@ def multi_gene():
         "identifiers": ids_param,
         "species": STRING_SPECIES,
         "required_score": int(min_score),
-        "add_nodes": 5,
+        "add_nodes": 10,
         "caller_identity": CALLER
     })
 
-    # Enrichment
+    # Collect all proteins in network for enrichment
+    all_proteins = set(string_ids)
+    if isinstance(net_data, list):
+        for d in net_data:
+            all_proteins.add(d.get("preferredName_A",""))
+            all_proteins.add(d.get("preferredName_B",""))
+    all_proteins.discard("")
+    enrich_ids = "%0d".join(list(all_proteins)[:20])
+
+    # Enrichment on full network
     enrich_data = string_get("enrichment", {
-        "identifiers": ids_param,
+        "identifiers": enrich_ids,
         "species": STRING_SPECIES,
         "caller_identity": CALLER
     })

@@ -575,7 +575,17 @@ function renderNetwork(edges, queryName, r){
   const nodeSet=new Set();
   nodeSet.add(queryName);
   edges.forEach(e=>{nodeSet.add(e.source);nodeSet.add(e.target);});
-  const nodes=[...nodeSet].map(id=>({id,isQuery:id===queryName}));
+  // For multi-gene: mark all query STRING names as query nodes
+  const queryNames=new Set();
+  if(r.genes){
+    r.genes.forEach(g=>{
+      if(g.string_name) queryNames.add(g.string_name);
+      if(g.string_id) queryNames.add(g.string_id.split(".").slice(-1)[0]);
+    });
+  } else {
+    queryNames.add(queryName);
+  }
+  const nodes=[...nodeSet].map(id=>({id,isQuery:queryNames.has(id)||id===queryName}));
   const links=edges.map(e=>({
     source:e.source,target:e.target,score:e.score,
     strong:e.score>=0.7
@@ -613,13 +623,13 @@ function renderNetwork(edges, queryName, r){
   node.append("circle")
     .attr("r",d=>d.isQuery?16:10)
     .attr("fill",d=>{
-      if(d.isQuery) return "#1769aa";
-      const maxScore = Math.max(...links
-        .filter(l=>l.source===d.id||l.target===d.id||
-                   (l.source.id&&l.source.id===d.id)||
-                   (l.target.id&&l.target.id===d.id))
-        .map(l=>l.score), 0);
-      return maxScore>=0.7?"#2e7d32":maxScore>=0.4?"#f57f17":"#90a4ae";
+      if(d.isQuery) return getCtrl("ctrlQueryColor")?.value||"#1769aa";
+      const edgeScores=links
+        .filter(l=>(l.source.id||l.source)===d.id||(l.target.id||l.target)===d.id)
+        .map(l=>l.score);
+      const maxScore=edgeScores.length?Math.max(...edgeScores):0;
+      const pc=getCtrl("ctrlPartnerColor")?.value||"#f57f17";
+      return maxScore>=0.7?"#2e7d32":maxScore>=0.4?pc:"#90a4ae";
     })
     .attr("stroke",d=>d.isQuery?"#0d47a1":"#fff");
 
@@ -629,7 +639,6 @@ function renderNetwork(edges, queryName, r){
     .style("font-size",d=>d.isQuery?"10px":"9px")
     .style("fill",d=>d.isQuery?"#fff":"#333")
     .text(d=>{
-      if(d.isQuery) return "Query";
       const id=d.id.replace("_SOYBN","").replace("GLYMA_","");
       return id.length>8?id.slice(-8):id;
     });
