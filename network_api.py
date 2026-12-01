@@ -134,12 +134,25 @@ def get_gene_info(gene_id):
     except: pass
     return info
 
-# ── Pre-built mapping of known Glyma → STRING IDs ───────────
-GLYMA_TO_STRING = {
-    "Glyma.15G258200": "3847.A0A0R0GQG6",  # CCT domain CONSTANS-like
-}
+# ── BLAST-based Glyma A6 → STRING mapping ───────────────────
+# Built by BLASTp of 48,384 A6 proteins vs STRING v12 Glycine max
+# 46,419 genes mapped at ≥50% identity, ≥50% coverage, e≤1e-10
+BLAST_MAPPING_PATH = Path("/mnt/g/soybean_atlas/WEBSITE/Soybean-Genomics-Atlas/data/glyma_to_string_mapping.json")
+_blast_mapping = {}
+_blast_loaded  = False
 
-# ── Load GFF3 annotations for dynamic STRING search ──────────
+def load_blast_mapping():
+    global _blast_mapping, _blast_loaded
+    if _blast_loaded: return
+    try:
+        with open(BLAST_MAPPING_PATH) as f:
+            _blast_mapping = json.load(f)
+        print(f"Loaded BLAST mapping: {len(_blast_mapping):,} genes → STRING IDs")
+    except Exception as e:
+        print(f"Warning: Could not load BLAST mapping: {e}")
+    _blast_loaded = True
+
+# ── Load GFF3 annotations for display ────────────────────────
 _gene_annotations = {}
 _annotations_loaded = False
 
@@ -154,66 +167,38 @@ def load_gene_annotations():
                 cols = line.strip().split("	")
                 if len(cols)<9 or cols[2]!="gene": continue
                 attrs = cols[8]
-                gid = _re.search(r'Name=([^;]+)', attrs)
+                gid  = _re.search(r'Name=([^;]+)', attrs)
                 note = _re.search(r'Note=([^;]+)', attrs)
                 if gid and note:
-                    gene_id = gid.group(1)
-                    # URL decode %3B → ; %2C → ,
                     ann = note.group(1).replace("%3B",";").replace("%2C",",")
-                    _gene_annotations[gene_id] = ann
+                    _gene_annotations[gid.group(1)] = ann
         _annotations_loaded = True
-        print(f"Loaded {len(_gene_annotations)} gene annotations")
+        print(f"Loaded {len(_gene_annotations):,} gene annotations from GFF3")
     except Exception as e:
-        print(f"Warning: Could not load GFF3 annotations: {e}")
+        print(f"Warning: GFF3 load failed: {e}")
         _annotations_loaded = True
-
-def extract_search_term(annotation):
-    """Extract best STRING search term from GFF3 annotation"""
-    if not annotation: return None
-    ann = annotation.lower()
-    # Priority order of search terms
-    patterns = [
-        (r"constans.like", "CONSTANS"),
-        (r"cct.motif", "CCT"),
-        (r"flowering.locus.t", "FT"),
-        (r"lectin.receptor.kinase", "LecRK"),
-        (r"receptor.like.kinase", "RLK"),
-        (r"peroxidase", "peroxidase"),
-        (r"proteasome", "proteasome"),
-        (r"lob.domain", "LOB"),
-        (r"wrky", "WRKY"),
-        (r"myb", "MYB"),
-        (r"bzip", "bZIP"),
-        (r"ethylene.responsive", "ERF"),
-        (r"auxin", "ARF"),
-        (r"cytochrome.p450", "CYP"),
-        (r"f-box", "F-box"),
-        (r"heat.shock", "HSP"),
-        (r"ubiquitin", "ubiquitin"),
-    ]
-    for pattern, term in patterns:
-        if re.search(pattern, ann):
-            return term
-    # Try first word of annotation
-    first = annotation.split()[0].strip()
-    if len(first)>3 and not first.lower().startswith("uncharacterized"):
-        return first
-    return None
 
 def find_string_id_full(gene_id):
-    """Full pipeline: known map → annotation search → direct lookup"""
-    # 1. Check known mapping
-    if gene_id in GLYMA_TO_STRING:
-        sid = GLYMA_TO_STRING[gene_id]
-        return {"stringId": sid, "preferredName": sid.split(".")[-1],
-                "annotation": "CCT domain-containing protein",
-                "source": "pre-mapped"}
-
-    # 2. Load GFF3 annotations if needed
+    """BLAST-based mapping: Glyma A6 ID → STRING ID (exact protein match)"""
+    # Load mappings on first call
+    load_blast_mapping()
     load_gene_annotations()
     ann = _gene_annotations.get(gene_id, "")
 
-    # 3. Try direct STRING lookup by gene ID
+    # 1. BLAST mapping (primary — exact protein match)
+    if gene_id in _blast_mapping:
+        m = _blast_mapping[gene_id]
+        sid = m["string_id"]
+        return {
+            "stringId":      sid,
+            "preferredName": sid.split(".")[-1],
+            "annotation":    ann or f"BLAST match pident={m['pident']}% cov={m['coverage']}%",
+            "pident":        m["pident"],
+            "coverage":      m["coverage"],
+            "source":        "blast_exact"
+        }
+
+    # 2. Direct STRING lookup (fallback)
     r = string_get("get_string_ids", {
         "identifiers": gene_id,
         "species": STRING_SPECIES,
@@ -224,28 +209,12 @@ def find_string_id_full(gene_id):
         r[0]["source"] = "direct"
         return r[0]
 
-    # 4. Search STRING by functional annotation term
-    search_term = extract_search_term(ann)
-    if search_term:
-        r2 = string_get("get_string_ids", {
-            "identifiers": search_term,
-            "species": STRING_SPECIES,
-            "limit": 1,
-            "caller_identity": CALLER
-        })
-        if isinstance(r2, list) and r2 and "stringId" in r2[0]:
-            r2[0]["gff3_annotation"] = ann
-            r2[0]["search_term"] = search_term
-            r2[0]["source"] = "annotation_search"
-            return r2[0]
-
-    # 5. Return annotation-only result (no STRING ID)
+    # 3. Annotation only — no STRING ID
     if ann:
         return {
-            "stringId": None,
-            "preferredName": gene_id,
+            "stringId":   None,
             "annotation": ann,
-            "source": "annotation_only"
+            "source":     "annotation_only"
         }
     return None
 
