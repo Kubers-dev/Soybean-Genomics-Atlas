@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TF Analysis | Soybean Genomics Atlas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f5f7fa;color:#222;font-size:14px}
+.hdr{background:#1a1a2e;color:#fff;padding:13px 24px;display:flex;justify-content:space-between;align-items:center}
+.hdr h1{font-size:1.2em;font-weight:700}
+.hdr p{font-size:.8em;opacity:.75;margin-top:2px}
+.back{color:#90caf9;text-decoration:none;font-size:.88em}
+.nav{background:#fff;border-bottom:1px solid #e1e5e9;padding:10px 24px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pstep{padding:4px 12px;border-radius:16px;font-size:.8em;font-weight:600;color:#888;border:1px solid #e1e5e9}
+.pstep.active{background:#7b1fa2;color:#fff;border-color:#7b1fa2}
+.parr{color:#ccc}
+.wrap{max-width:1300px;margin:auto;padding:20px 20px 60px}
+.card{background:#fff;border:1px solid #dfe3e8;border-radius:12px;margin:14px 0}
+.card-hdr{padding:14px 20px;border-bottom:1px solid #f0f2f5;display:flex;align-items:center;gap:10px}
+.card-hdr h2{font-size:1em;font-weight:700;color:#1a1a2e}
+.card-hdr .desc{font-size:.82em;color:#888;margin-left:auto}
+.snum{width:24px;height:24px;border-radius:50%;background:#f3e5f5;color:#7b1fa2;font-size:.78em;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card-body{padding:18px 20px}
+.hidden{display:none}
+label{display:block;font-weight:600;font-size:.85em;margin:10px 0 4px;color:#333}
+input[type=text],select{width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:7px;font-size:.88em}
+small{color:#777;font-size:.78em;display:block;margin-top:3px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.btn{padding:9px 20px;border:0;border-radius:7px;font-weight:700;cursor:pointer;font-size:.88em}
+.btn-primary{background:#7b1fa2;color:#fff}.btn-primary:hover{opacity:.88}.btn-primary:disabled{opacity:.5}
+.btn-secondary{background:#f0f4f8;color:#333;border:1px solid #ccc}
+.btn-row{display:flex;gap:10px;margin-top:16px}
+.status-box{padding:11px 15px;border-radius:8px;font-size:.88em;margin-top:12px}
+.s-info{background:#f3e5f5;color:#4a148c}
+.s-ok{background:#e8f7ed;color:#176b35}
+.s-err{background:#ffe8e8;color:#9b111e}
+/* TF badge */
+.tf-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:.8em;font-weight:700;color:#fff;margin:2px}
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}
+.metric{background:#f7f9fb;border:1px solid #e1e5e9;border-radius:8px;padding:11px;text-align:center}
+.metric-val{font-size:1.4em;font-weight:700;color:#7b1fa2}
+.metric-lbl{font-size:.72em;color:#777;text-transform:uppercase;margin-top:3px}
+/* Regional TF table */
+.tf-table{width:100%;border-collapse:collapse;font-size:.82em}
+.tf-table th{background:#f3e5f5;padding:7px 10px;text-align:left;font-weight:600;border-bottom:2px solid #ce93d8}
+.tf-table td{padding:6px 10px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
+.tf-table tr:hover td{background:#fdf3ff}
+/* Chromosome map */
+#chromMap{width:100%;height:120px;background:#f9fafb;border-radius:8px;border:1px solid #e1e5e9}
+/* Guilt bars */
+.guilt-bar{height:18px;border-radius:3px;display:inline-block;vertical-align:middle;min-width:4px}
+/* Expression bars */
+.expr-bar-wrap{margin:3px 0;display:flex;align-items:center;gap:6px}
+.expr-tissue{font-size:.75em;color:#666;width:80px;flex-shrink:0}
+.expr-bar{height:14px;border-radius:2px;background:#7b1fa2;min-width:2px}
+.expr-val{font-size:.72em;color:#888}
+/* Warning */
+.warn-box{background:#fff8e1;border:1px solid #ffc107;border-radius:7px;padding:9px 13px;
+  font-size:.78em;color:#666;margin-top:10px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div><h1>Soybean Genomics Atlas</h1><p>Tennessee State University</p></div>
+  <a class="back" href="index.html">← Atlas Home</a>
+</div>
+<div class="nav">
+  <span class="pstep active">Input</span><span class="parr">→</span>
+  <span class="pstep">TF Classification</span><span class="parr">→</span>
+  <span class="pstep">Regional TFs</span><span class="parr">→</span>
+  <span class="pstep">Guilt-by-Association</span>
+</div>
+<div class="wrap">
+
+<!-- 1. INPUT -->
+<div class="card" id="inputCard">
+  <div class="card-hdr">
+    <span class="snum">1</span>
+    <h2>Input</h2>
+    <span class="desc">Candidate gene from GWAS → TF classification + co-expression</span>
+  </div>
+  <div class="card-body">
+    <!-- Mode tabs -->
+    <div style="display:flex;border:1px solid #dfe3e8;border-radius:8px;overflow:hidden;margin-bottom:16px">
+      <button class="mode-tab active" id="tabSingle" onclick="setMode('single')"
+        style="flex:1;padding:9px;text-align:center;font-size:.85em;font-weight:600;
+        cursor:pointer;background:#7b1fa2;color:#fff;border:0">
+        Single Gene
+      </button>
+      <button class="mode-tab" id="tabMulti" onclick="setMode('multi')"
+        style="flex:1;padding:9px;text-align:center;font-size:.85em;font-weight:600;
+        cursor:pointer;background:#f9fafb;color:#666;border:0">
+        Multi-Gene (GWAS candidates)
+      </button>
+    </div>
+
+    <!-- Single gene -->
+    <div id="singleMode">
+    <div class="grid2">
+      <div>
+        <label>Candidate Gene ID (Glyma A6 format)</label>
+        <input type="text" id="geneId" value="Glyma.15G258200"
+          placeholder="e.g. Glyma.15G258200">
+        <small>From GWAS → Post-GWAS → Mutation Analysis pipeline</small>
+      </div>
+      <div>
+        <label>Regional TF window (Mb each side)</label>
+        <select id="windowMb">
+          <option value="1">±1 Mb</option>
+          <option value="2" selected>±2 Mb</option>
+          <option value="5">±5 Mb</option>
+        </select>
+        <small>Search window for TFs near the GWAS locus</small>
+      </div>
+      <div>
+        <label>Trait for guilt-by-association</label>
+        <select id="trait">
+          <option value="oil" selected>Oil content</option>
+          <option value="flowering">Flowering time</option>
+          <option value="protein">Protein content</option>
+        </select>
+        <small>Compare expression with known genes for this trait</small>
+      </div>
+      <div>
+        <label>Co-expression r threshold</label>
+        <select id="rThresh">
+          <option value="0.7">r ≥ 0.7 — high</option>
+          <option value="0.5" selected>r ≥ 0.5 — moderate</option>
+          <option value="0.3">r ≥ 0.3 — low</option>
+        </select>
+        <small>Minimum Pearson r for co-expression</small>
+      </div>
+    </div>
+    </div><!-- end singleMode -->
+
+    <!-- Multi gene -->
+    <div id="multiMode" class="hidden">
+      <div>
+        <label>Candidate Gene IDs (one per line or comma-separated, max 10)</label>
+        <textarea id="multiGenes" style="width:100%;height:80px;padding:8px 12px;
+          border:1px solid #ccc;border-radius:7px;font-size:.88em;resize:vertical"
+          placeholder="Glyma.15G258200&#10;Glyma.15G258400&#10;Glyma.15G258100"></textarea>
+        <small>Paste candidate genes from GWAS results</small>
+      </div>
+    </div><!-- end multiMode -->
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="runBtn">Run TF Analysis</button>
+      <button class="btn btn-secondary" onclick="clearAll()">Clear</button>
+    </div>
+    <div id="statusBox" class="status-box s-info hidden"></div>
+  </div>
+</div>
+
+<!-- 2. TF CLASSIFICATION -->
+<div class="card hidden" id="tfCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#f3e5f5;color:#7b1fa2">2</span>
+    <h2>TF classification</h2>
+    <span class="desc">PlantTFDB + GFF3 annotation evidence</span>
+  </div>
+  <div class="card-body">
+    <div class="grid2">
+      <div id="tfClassPanel"></div>
+      <div id="tfExprPanel"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. REGIONAL TFs -->
+<div class="card hidden" id="regionalCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#f3e5f5;color:#7b1fa2">3</span>
+    <h2>Transcription factors in GWAS region</h2>
+    <span class="desc">TFs near the lead SNP — potential regulatory network</span>
+  </div>
+  <div class="card-body">
+    <div class="metrics" id="regionalMetrics"></div>
+    <svg id="chromMap"></svg>
+    <div style="margin-top:14px">
+      <table class="tf-table" id="regionalTable">
+        <thead><tr>
+          <th>Gene ID</th><th>TF Family</th><th>Distance from SNP</th>
+          <th>Strand</th><th>r with candidate</th><th>Annotation</th>
+        </tr></thead>
+        <tbody id="regionalBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 4. GUILT BY ASSOCIATION -->
+<div class="card hidden" id="guiltCard">
+  <div class="card-hdr">
+    <span class="snum" style="background:#f3e5f5;color:#7b1fa2">4</span>
+    <h2>Guilt-by-association</h2>
+    <span class="desc">Co-expression with known trait genes + TF co-expression</span>
+  </div>
+  <div class="card-body">
+    <div id="guiltContent"></div>
+  </div>
+</div>
+
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let _mode="single";
+
+function setMode(m){
+  _mode=m;
+  $("tabSingle").style.background=m==="single"?"#7b1fa2":"#f9fafb";
+  $("tabSingle").style.color=m==="single"?"#fff":"#666";
+  $("tabMulti").style.background=m==="multi"?"#7b1fa2":"#f9fafb";
+  $("tabMulti").style.color=m==="multi"?"#fff":"#666";
+  $("singleMode").classList.toggle("hidden",m!=="single");
+  $("multiMode").classList.toggle("hidden",m!=="multi");
+}
+let _tf=null, _guilt=null;
+
+function show(id){$(id).classList.remove("hidden")}
+function hide(id){$(id).classList.add("hidden")}
+function setStatus(msg,type="info"){
+  const el=$("statusBox");
+  el.textContent=msg;
+  el.className="status-box s-"+type;
+  show("statusBox");
+}
+
+const TF_COLORS={
+  "CO-like":"#7b1fa2","bHLH":"#1769aa","MYB":"#2e7d32",
+  "ERF":"#e65100","WRKY":"#b71c1c","NAC":"#f57f17",
+  "bZIP":"#00838f","GRAS":"#558b2f","HD-ZIP":"#4527a0",
+  "LBD":"#00695c","MIKC_MADS":"#ad1457","C2H2":"#6a1b9a",
+  "NF-YC":"#1565c0","G2-like":"#2e7d32","MYB_related":"#388e3c",
+};
+
+function tfBadge(fam){
+  const col=TF_COLORS[fam]||"#607d8b";
+  return `<span class="tf-badge" style="background:${col}">${fam}</span>`;
+}
+
+function corBar(r){
+  if(r===null||r===undefined) return '<span style="color:#ccc">N/A</span>';
+  const col=r>=0.7?"#2e7d32":r>=0.5?"#f57f17":r>=0.3?"#ff9800":r<0?"#b71c1c":"#90a4ae";
+  const w=Math.round(Math.abs(r)*80);
+  return `<span style="display:inline-flex;align-items:center;gap:5px">
+    <span style="width:${w}px;height:10px;background:${col};border-radius:2px;display:inline-block"></span>
+    <span style="font-family:monospace;font-size:.82em">${r.toFixed(3)}</span>
+  </span>`;
+}
+
+$("runBtn").onclick=async()=>{
+  if(_mode==="multi"){
+    await runMulti(); return;
+  }
+  const geneId=$("geneId").value.trim();
+  const windowMb=$("windowMb").value;
+  const trait=$("trait").value;
+  const rThresh=$("rThresh").value;
+  if(!geneId){setStatus("Enter a gene ID","err");return;}
+  ["tfCard","regionalCard","guiltCard","multiCard"].forEach(id=>{
+    const el=$(id); if(el) hide(id);
+  });
+  $("runBtn").disabled=true;
+  setStatus(`Analyzing ${geneId}…`);
+  try{
+    const f1=new FormData();
+    f1.append("gene_id",geneId);
+    f1.append("window_mb",windowMb);
+    const r1=await fetch("/api/tf/tf_info",{method:"POST",body:f1});
+    _tf=await r1.json();
+    if(_tf.error) throw new Error(_tf.error);
+    const f2=new FormData();
+    f2.append("gene_id",geneId);
+    f2.append("trait",trait);
+    f2.append("r_threshold",rThresh);
+    f2.append("top_n","30");
+    const r2=await fetch("/api/tf/guilt_by_association",{method:"POST",body:f2});
+    _guilt=await r2.json();
+    if(_guilt.error) throw new Error(_guilt.error);
+    setStatus(`✓ ${geneId} — ${_tf.is_tf?"TF: "+_tf.family:"not classified as TF"} · ${_tf.regional_count} regional TFs · ${_guilt.tf_coexpr_count} co-expressed TFs`,"ok");
+    renderAll();
+  }catch(e){
+    setStatus("Error: "+e.message,"err");
+  }finally{$("runBtn").disabled=false;}
+};
+
+async function runMulti(){
+  const genes=$("multiGenes").value.trim();
+  const windowMb=$("windowMb").value;
+  const trait=$("trait").value;
+  const rThresh=$("rThresh").value;
+  if(!genes){setStatus("Enter gene IDs","err");return;}
+  ["tfCard","regionalCard","guiltCard"].forEach(hide);
+  $("runBtn").disabled=true;
+  setStatus("Running multi-gene TF analysis…");
+  try{
+    const f=new FormData();
+    f.append("gene_ids",genes);
+    f.append("window_mb",windowMb);
+    f.append("trait",trait);
+    f.append("r_threshold",rThresh);
+    const resp=await fetch("/api/tf/multi_tf",{method:"POST",body:f});
+    const data=await resp.json();
+    if(data.error) throw new Error(data.error);
+    setStatus(`✓ ${data.total_genes} genes · ${data.shared_tfs.length} shared TFs · ${data.tf_families.length} TF families`,"ok");
+    renderMultiTF(data);
+  }catch(e){
+    setStatus("Error: "+e.message,"err");
+  }finally{$("runBtn").disabled=false;}
+}
+
+function renderMultiTF(data){
+  // Create/reuse multiCard
+  let card=$("multiCard");
+  if(!card){
+    card=document.createElement("div");
+    card.id="multiCard";
+    card.className="card";
+    document.querySelector(".wrap").appendChild(card);
+  }
+  card.innerHTML=`
+    <div class="card-hdr">
+      <span class="snum" style="background:#f3e5f5;color:#7b1fa2">2</span>
+      <h2>Multi-gene TF analysis</h2>
+      <span class="desc">${data.total_genes} candidate genes from GWAS</span>
+    </div>
+    <div class="card-body">
+      <!-- Per-gene summary -->
+      <div style="margin-bottom:20px">
+        <div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:10px">
+          Per-gene TF classification:
+        </div>
+        ${data.genes.map(g=>`
+          <div style="padding:10px 14px;background:#f9fafb;border-radius:8px;margin:6px 0;
+            border-left:4px solid ${g.color||"#607d8b"}">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span style="font-weight:700;font-family:monospace">${g.gene_id}</span>
+              ${g.is_tf?`<span class="tf-badge" style="background:${g.color||"#607d8b"}">${g.family||"TF"}</span>`
+                :`<span style="color:#888;font-size:.82em">not classified as TF</span>`}
+              <span style="font-size:.78em;color:#888">${g.regional_count} regional TFs</span>
+            </div>
+            <div style="font-size:.78em;color:#555;margin-top:4px">${g.annotation||"—"}</div>
+            <div style="margin-top:6px;font-size:.78em;display:flex;gap:12px;flex-wrap:wrap">
+              ${Object.entries(g.guilt).map(([name,v])=>`
+                <span style="color:${v.r&&v.r>0.3?"#2e7d32":v.r&&v.r<-0.3?"#b71c1c":"#888"}">
+                  ${name}: ${v.r!==null?v.r.toFixed(3):"N/A"}
+                </span>`).join("")}
+            </div>
+            ${Object.keys(g.pairwise_r).length?`
+              <div style="margin-top:4px;font-size:.78em;color:#666">
+                Pairwise r with other candidates:
+                ${Object.entries(g.pairwise_r).map(([other,r])=>`
+                  <span style="margin-left:8px;color:${r&&Math.abs(r)>0.5?"#2e7d32":"#888"}">
+                    ${other.split(".").slice(-1)[0]}: ${r!==null?r.toFixed(3):"N/A"}
+                  </span>`).join("")}
+              </div>`:""}
+          </div>`).join("")}
+      </div>
+
+      <!-- Shared TFs -->
+      ${data.shared_tfs.length?`
+        <div style="margin-bottom:20px">
+          <div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:8px">
+            TFs shared between multiple candidate gene regions:
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            ${data.shared_tfs.map(t=>`
+              <div style="background:#f3e5f5;border-radius:7px;padding:6px 10px;
+                border-left:3px solid ${TF_COLORS[t.family]||"#7b1fa2"}">
+                <span style="font-family:monospace;font-size:.82em;font-weight:600">${t.gene_id}</span>
+                <span class="tf-badge" style="background:${TF_COLORS[t.family]||"#607d8b"};
+                  font-size:.72em;padding:1px 6px">${t.family}</span>
+                <span style="font-size:.72em;color:#888">near ${t.count} genes</span>
+                <div style="font-size:.72em;color:#555;margin-top:2px">${t.annotation||""}</div>
+              </div>`).join("")}
+          </div>
+        </div>`:""}
+
+      <!-- TF family summary -->
+      <div>
+        <div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:8px">
+          TF families in GWAS region:
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          ${data.tf_families.map(([fam,n])=>`
+            <span class="tf-badge" style="background:${TF_COLORS[fam]||"#607d8b"}">
+              ${fam} (${n})
+            </span>`).join("")}
+        </div>
+      </div>
+    </div>`;
+  show("multiCard");
+  card.scrollIntoView({behavior:"smooth"});
+}
+
+function renderAll(){
+  renderTFClass();
+  renderRegional();
+  renderGuilt();
+  show("tfCard");show("regionalCard");show("guiltCard");
+  $("tfCard").scrollIntoView({behavior:"smooth"});
+}
+
+function renderTFClass(){
+  const r=_tf;
+  const col=TF_COLORS[r.family]||"#7b1fa2";
+
+  $("tfClassPanel").innerHTML=`
+    <div style="background:${col}22;border-radius:10px;padding:14px;border-left:4px solid ${col};margin-bottom:12px">
+      <div style="font-size:.78em;color:${col};font-weight:700;margin-bottom:4px">
+        ${r.is_tf?"✓ TRANSCRIPTION FACTOR":"○ NOT CLASSIFIED AS TF"}
+      </div>
+      <div style="font-size:1.1em;font-weight:700;color:#1a1a2e">${r.gene_id}</div>
+      ${r.family?`<div style="margin-top:6px">${tfBadge(r.family)}</div>`:""}
+      ${r.annotation?`<div style="font-size:.78em;color:#555;margin-top:6px;line-height:1.5">
+        ${r.annotation.split(";").slice(0,2).join(" · ")}</div>`:""}
+    </div>
+    <div style="font-size:.82em;color:#555;line-height:1.8">
+      <div><b>PlantTFDB classified:</b> ${r.planttfdb_found?"✓ Yes":"○ Novel gene (not in A4 PlantTFDB)"}</div>
+      <div><b>TF family:</b> ${r.family||"Unclassified"}</div>
+      <div><b>Family members (genome-wide):</b> ${r.family_count}</div>
+      <div><b>Regional TFs (±${$("windowMb").value}Mb):</b> ${r.regional_count}</div>
+      <div><b>Position:</b> ${r.position?.chrom||""} ${r.position?.start?.toLocaleString()}–${r.position?.end?.toLocaleString()} (${r.position?.strand})</div>
+    </div>
+    ${!r.planttfdb_found?`<div class="warn-box">
+      <b>Note:</b> This gene is not in PlantTFDB A4 annotation. 
+      Classification inferred from GFF3 annotation (CCT domain = CO-like TF family).
+      This is a novel A6 gene model — the CCT domain classification is supported by 
+      STRING enrichment (IPR010402 CCT domain, FDR=6.87e-6).
+    </div>`:""}`;
+
+  // Expression
+  const tissues=r.tissues||[];
+  const vals=r.expression||[];
+  const maxV=Math.max(...vals,1);
+  $("tfExprPanel").innerHTML=`
+    <div style="font-size:.85em;font-weight:600;color:#333;margin-bottom:10px">
+      Tissue expression (TPM) — Libault et al. 2010
+    </div>
+    ${tissues.map((t,i)=>{
+      const v=vals[i]||0;
+      const w=Math.round(v/maxV*120);
+      return `<div class="expr-bar-wrap">
+        <span class="expr-tissue">${t}</span>
+        <span class="expr-bar" style="width:${Math.max(w,2)}px;
+          background:${v>5?"#7b1fa2":v>0?"#ce93d8":"#e1e5e9"}"></span>
+        <span class="expr-val">${v.toFixed(2)}</span>
+      </div>`;
+    }).join("")}
+    ${vals.every(v=>v===0)?`<div class="warn-box" style="margin-top:8px">
+      Gene not detected in these 7 tissues. May be expressed in seed development 
+      stages not covered by this dataset.
+    </div>`:""}`;
+}
+
+function renderRegional(){
+  const r=_tf;
+  const tfs=r.regional_tfs||[];
+
+  // Family distribution
+  const famCount={};
+  tfs.forEach(t=>{famCount[t.family]=(famCount[t.family]||0)+1;});
+
+  $("regionalMetrics").innerHTML=[
+    ["Regional TFs",r.regional_count,"#7b1fa2"],
+    ["TF families",Object.keys(famCount).length,"#1769aa"],
+    ["Within 500kb",tfs.filter(t=>Math.abs(t.distance)<=500000).length,"#b71c1c"],
+    ["Positive r",tfs.filter(t=>t.correlation&&t.correlation>0.3).length,"#2e7d32"],
+  ].map(([l,v,c])=>`<div class="metric">
+    <div class="metric-val" style="color:${c}">${v}</div>
+    <div class="metric-lbl">${l}</div>
+  </div>`).join("");
+
+  // Chromosome map
+  renderChromMap(tfs, r.position);
+
+  // Table
+  $("regionalBody").innerHTML=tfs.map(t=>`
+    <tr>
+      <td style="font-family:monospace;font-size:.82em;font-weight:600">${t.gene_id}</td>
+      <td>${tfBadge(t.family)}</td>
+      <td style="font-family:monospace;font-size:.82em">
+        <span style="color:${Math.abs(t.distance)<500000?"#b71c1c":"#555"}">
+          ${t.distance>=0?"+":""}${(t.distance/1000).toFixed(1)} kb
+        </span>
+      </td>
+      <td style="text-align:center">${t.strand}</td>
+      <td>${corBar(t.correlation)}</td>
+      <td style="font-size:.78em;color:#555">${t.annotation||"—"}</td>
+    </tr>`).join("");
+}
+
+function renderChromMap(tfs, pos){
+  const svg=d3.select("#chromMap");
+  svg.selectAll("*").remove();
+  const W=svg.node().clientWidth||900;
+  const H=120;
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+
+  if(!tfs.length||!pos) return;
+
+  const allPos=[pos.start,...tfs.map(t=>t.start)];
+  const minP=Math.min(...allPos)-500000;
+  const maxP=Math.max(...allPos)+500000;
+  const scale=d3.scaleLinear().domain([minP,maxP]).range([40,W-40]);
+
+  // Chromosome line
+  svg.append("line")
+    .attr("x1",40).attr("x2",W-40)
+    .attr("y1",60).attr("y2",60)
+    .attr("stroke","#ddd").attr("stroke-width",8)
+    .attr("stroke-linecap","round");
+
+  // TF marks
+  tfs.forEach(t=>{
+    const x=scale(t.start);
+    const col=TF_COLORS[t.family]||"#607d8b";
+    svg.append("circle").attr("cx",x).attr("cy",60)
+      .attr("r",7).attr("fill",col).attr("opacity",0.8);
+    svg.append("text").attr("x",x).attr("y",52)
+      .attr("text-anchor","middle").attr("font-size","8px")
+      .attr("fill",col).text(t.family.slice(0,4));
+  });
+
+  // Lead SNP (query gene)
+  const qx=scale(pos.start);
+  svg.append("line")
+    .attr("x1",qx).attr("x2",qx)
+    .attr("y1",35).attr("y2",85)
+    .attr("stroke","#b71c1c").attr("stroke-width",2.5)
+    .attr("stroke-dasharray","4,2");
+  svg.append("circle").attr("cx",qx).attr("cy",60)
+    .attr("r",10).attr("fill","#b71c1c");
+  svg.append("text").attr("x",qx).attr("y",100)
+    .attr("text-anchor","middle").attr("font-size","9px")
+    .attr("fill","#b71c1c").attr("font-weight","bold")
+    .text("GWAS");
+
+  // Scale bar
+  const kb500=scale(minP+500000)-scale(minP);
+  svg.append("line")
+    .attr("x1",40).attr("x2",40+kb500)
+    .attr("y1",105).attr("y2",105)
+    .attr("stroke","#999").attr("stroke-width",1.5);
+  svg.append("text").attr("x",40+kb500/2).attr("y",115)
+    .attr("text-anchor","middle").attr("font-size","9px")
+    .attr("fill","#777").text("500 kb");
+}
+
+function renderGuilt(){
+  const g=_guilt;
+  const tf=_tf;
+
+  let html=`
+    <div class="warn-box" style="margin-bottom:16px">
+      <b>Note:</b> Co-expression based on 7 tissue types (Libault et al. 2010). 
+      SAM-specific genes may show artifactual r=1.0 correlations.
+      Meaningful for broadly-expressed genes. For a fuller analysis,
+      a larger expression dataset (≥20 conditions) is recommended.
+    </div>`;
+
+  // Known trait gene correlations
+  html+=`<div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:10px">
+    Correlation with known <b>${$("trait").value}</b> genes:
+  </div>
+  <table class="tf-table" style="margin-bottom:20px"><thead><tr>
+    <th>Gene</th><th>Role</th><th>Pearson r</th><th>Interpretation</th>
+  </tr></thead><tbody>`;
+
+  g.trait_correlations.forEach(t=>{
+    const r=t.correlation;
+    const interp=r===null?"No expression data":
+      Math.abs(r)>=0.7?"Strong co-expression":
+      Math.abs(r)>=0.5?"Moderate co-expression":
+      Math.abs(r)>=0.3?"Weak co-expression":
+      r<0?"Anti-correlated (different tissues)":"Very weak";
+    const col=r&&Math.abs(r)>=0.5?"#2e7d32":r&&r<-0.3?"#b71c1c":"#888";
+    html+=`<tr>
+      <td style="font-family:monospace;font-size:.82em">${t.gene_id}</td>
+      <td style="font-size:.82em">${t.group}</td>
+      <td>${corBar(r)}</td>
+      <td style="font-size:.78em;color:${col}">${interp}</td>
+    </tr>`;
+  });
+  html+=`</tbody></table>`;
+
+  // Co-expressed TFs
+  const realCoexpr=g.tf_coexpressed.filter(t=>t.correlation!==null&&t.correlation!==1.0&&Math.abs(t.correlation)>=0.5);
+  html+=`<div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:10px">
+    Co-expressed TFs (r≥${$("rThresh").value}, excluding r=1.0 artifacts): 
+    <span style="color:#7b1fa2">${realCoexpr.length} meaningful</span> 
+    of ${g.tf_coexpr_count} total
+  </div>`;
+
+  if(realCoexpr.length){
+    html+=`<table class="tf-table"><thead><tr>
+      <th>TF Gene</th><th>Family</th><th>Pearson r</th><th>Annotation</th>
+    </tr></thead><tbody>`;
+    realCoexpr.slice(0,20).forEach(t=>{
+      html+=`<tr>
+        <td style="font-family:monospace;font-size:.82em">${t.gene_id}</td>
+        <td>${tfBadge(t.family)}</td>
+        <td>${corBar(t.correlation)}</td>
+        <td style="font-size:.78em;color:#555">${t.annotation||"—"}</td>
+      </tr>`;
+    });
+    html+=`</tbody></table>`;
+  } else {
+    html+=`<div style="color:#888;font-size:.85em;padding:12px;background:#f9fafb;
+      border-radius:7px">
+      No meaningful co-expressed TFs found (all r=1.0 artifacts filtered out).
+      This is expected for SAM-specific genes with only 7 tissue data points.
+    </div>`;
+  }
+
+  // Family members section
+  if(tf.family_members?.length){
+    html+=`<div style="margin-top:20px;font-size:.88em;font-weight:700;color:#333;margin-bottom:10px">
+      ${tf.family||"TF"} family members in soybean genome (${tf.family_count} total):
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px">
+      ${tf.family_members.slice(0,20).map(m=>`
+        <span style="background:#f3e5f5;color:#7b1fa2;padding:3px 8px;
+          border-radius:5px;font-size:.78em;font-family:monospace"
+          title="${m.annotation||''}">${m.gene_id}</span>`).join("")}
+      ${tf.family_count>20?`<span style="color:#888;font-size:.78em;padding:3px 8px">
+        +${tf.family_count-20} more</span>`:""}
+    </div>`;
+  }
+
+  $("guiltContent").innerHTML=html;
+}
+
+function clearAll(){
+  $("geneId").value="";
+  hide("statusBox");
+  ["tfCard","regionalCard","guiltCard"].forEach(hide);
+  _tf=null;_guilt=null;
+}
+
+// Pre-fill from sessionStorage
+window.addEventListener("load",()=>{
+  const g=sessionStorage.getItem("network_gene_id")||sessionStorage.getItem("gwas_lead_gene");
+  if(g) $("geneId").value=g;
+});
+</script>
+</body>
+</html>

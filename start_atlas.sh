@@ -12,6 +12,7 @@ python3 ~/postgwas_api.py > /tmp/postgwas.log 2>&1 &
 python3 ~/ld_analysis_api.py > /tmp/ld.log 2>&1 &
 python3 ~/snp_clumping_api.py > /tmp/clump.log 2>&1 &
 python3 ~/network_api.py > /tmp/network.log 2>&1 &
+python3 ~/tf_analysis_api.py > /tmp/tf.log 2>&1 &
 sleep 2
 python3 ~/soybean_server.py > /tmp/atlas.log 2>&1 &
 sleep 3
