@@ -402,15 +402,29 @@ function renderNetwork(edges, queryName, r){
 
   node.append("circle")
     .attr("r",d=>d.isQuery?16:10)
-    .attr("fill",d=>d.isQuery?"#1769aa":"#90caf9")
-    .attr("stroke",d=>d.isQuery?"#0d47a1":"#1769aa");
+    .attr("fill",d=>{
+      if(d.isQuery) return "#1769aa";
+      const maxScore = Math.max(...links
+        .filter(l=>l.source===d.id||l.target===d.id||
+                   (l.source.id&&l.source.id===d.id)||
+                   (l.target.id&&l.target.id===d.id))
+        .map(l=>l.score), 0);
+      return maxScore>=0.7?"#2e7d32":maxScore>=0.4?"#f57f17":"#90a4ae";
+    })
+    .attr("stroke",d=>d.isQuery?"#0d47a1":"#fff");
 
   node.append("text")
     .attr("dy","3px")
     .attr("text-anchor","middle")
     .style("font-size",d=>d.isQuery?"10px":"9px")
     .style("fill",d=>d.isQuery?"#fff":"#333")
-    .text(d=>d.id.length>12?d.id.slice(-8):d.id);
+    .text(d=>{
+      // Try to shorten STRING IDs to readable form
+      const id=d.id;
+      if(id.includes("SOYBN")) return id.replace("_SOYBN","").slice(-8);
+      if(id.length>10) return id.slice(-8);
+      return id;
+    });
 
   // Tooltip
   const tip=$("tooltipDiv");
@@ -457,7 +471,8 @@ function renderEnrichment(enrichment){
     cats[e.category].push(e);
   });
 
-  const catOrder=["Process","Function","Component","KEGG","Pfam","InterPro","Keyword","NetworkNeighborAL","RCTM"];
+  // RCTM = human reactome pathways — filter for plant-relevant only
+  const catOrder=["Process","Function","Component","KEGG","Pfam","InterPro","Keyword","PMID","NetworkNeighborAL"];
   const ordered=[...catOrder,...Object.keys(cats).filter(c=>!catOrder.includes(c))];
 
   let html="";
