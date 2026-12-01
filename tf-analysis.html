@@ -314,87 +314,191 @@ async function runMulti(){
 }
 
 function renderMultiTF(data){
-  // Create/reuse multiCard
-  let card=$("multiCard");
-  if(!card){
-    card=document.createElement("div");
-    card.id="multiCard";
-    card.className="card";
-    document.querySelector(".wrap").appendChild(card);
-  }
-  card.innerHTML=`
+  // Remove old multi cards
+  document.querySelectorAll(".multi-gene-card").forEach(e=>e.remove());
+  const wrap=document.querySelector(".wrap");
+
+  // ── Section A: Overview card ──
+  const overviewCard=document.createElement("div");
+  overviewCard.className="card multi-gene-card";
+  overviewCard.innerHTML=`
     <div class="card-hdr">
       <span class="snum" style="background:#f3e5f5;color:#7b1fa2">2</span>
-      <h2>Multi-gene TF analysis</h2>
-      <span class="desc">${data.total_genes} candidate genes from GWAS</span>
+      <h2>Multi-gene TF overview</h2>
+      <span class="desc">${data.total_genes} candidate genes · ${data.shared_tfs.length} shared TFs</span>
     </div>
     <div class="card-body">
-      <!-- Per-gene summary -->
-      <div style="margin-bottom:20px">
-        <div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:10px">
-          Per-gene TF classification:
-        </div>
-        ${data.genes.map(g=>`
-          <div style="padding:10px 14px;background:#f9fafb;border-radius:8px;margin:6px 0;
-            border-left:4px solid ${g.color||"#607d8b"}">
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <span style="font-weight:700;font-family:monospace">${g.gene_id}</span>
-              ${g.is_tf?`<span class="tf-badge" style="background:${g.color||"#607d8b"}">${g.family||"TF"}</span>`
-                :`<span style="color:#888;font-size:.82em">not classified as TF</span>`}
-              <span style="font-size:.78em;color:#888">${g.regional_count} regional TFs</span>
-            </div>
-            <div style="font-size:.78em;color:#555;margin-top:4px">${g.annotation||"—"}</div>
-            <div style="margin-top:6px;font-size:.78em;display:flex;gap:12px;flex-wrap:wrap">
-              ${Object.entries(g.guilt).map(([name,v])=>`
-                <span style="color:${v.r&&v.r>0.3?"#2e7d32":v.r&&v.r<-0.3?"#b71c1c":"#888"}">
-                  ${name}: ${v.r!==null?v.r.toFixed(3):"N/A"}
-                </span>`).join("")}
-            </div>
-            ${Object.keys(g.pairwise_r).length?`
-              <div style="margin-top:4px;font-size:.78em;color:#666">
-                Pairwise r with other candidates:
-                ${Object.entries(g.pairwise_r).map(([other,r])=>`
-                  <span style="margin-left:8px;color:${r&&Math.abs(r)>0.5?"#2e7d32":"#888"}">
-                    ${other.split(".").slice(-1)[0]}: ${r!==null?r.toFixed(3):"N/A"}
-                  </span>`).join("")}
-              </div>`:""}
-          </div>`).join("")}
+      <div class="metrics">
+        ${[
+          ["Genes analyzed",data.total_genes,"#7b1fa2"],
+          ["TF genes",data.genes.filter(g=>g.is_tf).length,"#2e7d32"],
+          ["Shared TFs",data.shared_tfs.length,"#b71c1c"],
+          ["TF families",data.tf_families.length,"#1769aa"],
+        ].map(([l,v,c])=>`<div class="metric">
+          <div class="metric-val" style="color:${c}">${v}</div>
+          <div class="metric-lbl">${l}</div>
+        </div>`).join("")}
       </div>
 
-      <!-- Shared TFs -->
-      ${data.shared_tfs.length?`
-        <div style="margin-bottom:20px">
-          <div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:8px">
-            TFs shared between multiple candidate gene regions:
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px">
-            ${data.shared_tfs.map(t=>`
-              <div style="background:#f3e5f5;border-radius:7px;padding:6px 10px;
-                border-left:3px solid ${TF_COLORS[t.family]||"#7b1fa2"}">
-                <span style="font-family:monospace;font-size:.82em;font-weight:600">${t.gene_id}</span>
-                <span class="tf-badge" style="background:${TF_COLORS[t.family]||"#607d8b"};
-                  font-size:.72em;padding:1px 6px">${t.family}</span>
-                <span style="font-size:.72em;color:#888">near ${t.count} genes</span>
-                <div style="font-size:.72em;color:#555;margin-top:2px">${t.annotation||""}</div>
-              </div>`).join("")}
-          </div>
-        </div>`:""}
+      <!-- Pairwise correlation matrix -->
+      <div style="margin-bottom:16px">
+        <div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:8px">
+          Pairwise expression correlation between candidate genes:
+        </div>
+        <table style="border-collapse:collapse;font-size:.78em">
+          <thead><tr>
+            <th style="padding:4px 8px;background:#f3e5f5"></th>
+            ${data.genes.map(g=>`<th style="padding:4px 8px;background:#f3e5f5;
+              font-family:monospace;writing-mode:vertical-lr;transform:rotate(180deg)">
+              ${g.gene_id.split(".").slice(-1)[0]}</th>`).join("")}
+          </tr></thead>
+          <tbody>
+            ${data.genes.map(g=>`<tr>
+              <td style="padding:4px 8px;font-family:monospace;font-size:.82em;
+                background:#f3e5f5;font-weight:600">${g.gene_id.split(".").slice(-1)[0]}</td>
+              ${data.genes.map(g2=>{
+                if(g.gene_id===g2.gene_id)
+                  return `<td style="padding:4px 8px;text-align:center;background:#7b1fa222">
+                    <b>1.0</b></td>`;
+                const r=g.pairwise_r[g2.gene_id];
+                const col=r===null?"#f9f9f9":r>0.5?"#c8e6c9":r>0.3?"#dcedc8":r<-0.5?"#ffcdd2":r<-0.3?"#ffe0e0":"#fff";
+                return `<td style="padding:4px 8px;text-align:center;background:${col};
+                  font-family:monospace">${r!==null?r.toFixed(3):"N/A"}</td>`;
+              }).join("")}
+            </tr>`).join("")}
+          </tbody>
+        </table>
+        <div style="font-size:.72em;color:#888;margin-top:4px">
+          <span style="background:#c8e6c9;padding:1px 6px;border-radius:2px">r>0.5</span> positive &nbsp;
+          <span style="background:#ffcdd2;padding:1px 6px;border-radius:2px">r<-0.5</span> negative &nbsp;
+          N/A = no expression data
+        </div>
+      </div>
 
       <!-- TF family summary -->
-      <div>
+      <div style="margin-bottom:16px">
         <div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:8px">
-          TF families in GWAS region:
+          TF families in combined GWAS region:
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <div style="display:flex;flex-wrap:wrap;gap:4px">
           ${data.tf_families.map(([fam,n])=>`
             <span class="tf-badge" style="background:${TF_COLORS[fam]||"#607d8b"}">
               ${fam} (${n})
             </span>`).join("")}
         </div>
       </div>
+
+      <!-- Shared TFs -->
+      ${data.shared_tfs.length?`
+        <div>
+          <div style="font-size:.88em;font-weight:700;color:#333;margin-bottom:8px">
+            TFs shared between multiple candidate gene regions:
+          </div>
+          <table class="tf-table"><thead><tr>
+            <th>TF Gene</th><th>Family</th><th>Near # genes</th><th>Annotation</th>
+          </tr></thead><tbody>
+            ${data.shared_tfs.map(t=>`<tr>
+              <td style="font-family:monospace;font-size:.82em">${t.gene_id}</td>
+              <td>${`<span class="tf-badge" style="background:${TF_COLORS[t.family]||"#607d8b"}">${t.family}</span>`}</td>
+              <td style="text-align:center;font-weight:700;color:#7b1fa2">${t.count}/${data.total_genes}</td>
+              <td style="font-size:.78em;color:#555">${t.annotation||"—"}</td>
+            </tr>`).join("")}
+          </tbody></table>
+        </div>`:`<div style="color:#888;font-size:.85em;padding:10px;background:#f9fafb;border-radius:7px">
+          No TFs shared between all gene regions — genes are on different chromosomes or far apart.
+        </div>`}
     </div>`;
-  show("multiCard");
-  card.scrollIntoView({behavior:"smooth"});
+  wrap.appendChild(overviewCard);
+
+  // ── Section B: Per-gene detailed cards ──
+  data.genes.forEach((g,idx)=>{
+    const col=g.color||"#607d8b";
+    const gCard=document.createElement("div");
+    gCard.className="card multi-gene-card";
+    gCard.innerHTML=`
+      <div class="card-hdr">
+        <span class="snum" style="background:${col}22;color:${col}">${idx+3}</span>
+        <h2>${g.gene_id}</h2>
+        <span class="desc">${g.is_tf?(g.family||"TF"):"Non-TF gene"} · ${g.regional_count} regional TFs</span>
+      </div>
+      <div class="card-body">
+        <div class="grid2">
+          <!-- Left: TF classification -->
+          <div>
+            <div style="background:${col}22;border-radius:8px;padding:12px;border-left:4px solid ${col};margin-bottom:10px">
+              <div style="font-size:.78em;color:${col};font-weight:600;margin-bottom:3px">
+                ${g.is_tf?"✓ TRANSCRIPTION FACTOR":"○ NOT A TF"}
+              </div>
+              ${g.family?`<span class="tf-badge" style="background:${col}">${g.family}</span>`:""}
+              <div style="font-size:.78em;color:#555;margin-top:6px;line-height:1.5">
+                ${(g.annotation||"No annotation").split(";").slice(0,2).join(" · ")}
+              </div>
+            </div>
+            <div style="font-size:.82em;color:#555;line-height:1.8">
+              <div><b>Regional TFs (±${$("windowMb").value}Mb):</b> ${g.regional_count}</div>
+              <div><b>Position:</b> ${g.position?.chrom||""} ${g.position?.start?.toLocaleString()}</div>
+            </div>
+            <!-- Guilt-by-association -->
+            <div style="margin-top:12px">
+              <div style="font-size:.82em;font-weight:600;color:#333;margin-bottom:6px">
+                Correlation with ${$("trait").value} genes:
+              </div>
+              ${Object.entries(g.guilt).map(([name,v])=>{
+                const r=v.r;
+                const col2=r&&r>0.5?"#2e7d32":r&&r>0.3?"#558b2f":r&&r<-0.3?"#b71c1c":"#888";
+                const w=r?Math.round(Math.abs(r)*80):0;
+                return `<div style="display:flex;align-items:center;gap:8px;margin:3px 0">
+                  <span style="font-size:.78em;color:#666;width:60px">${name}</span>
+                  <span style="width:${w}px;height:10px;background:${col2};border-radius:2px;display:inline-block"></span>
+                  <span style="font-size:.78em;font-family:monospace;color:${col2}">
+                    ${r!==null?r.toFixed(3):"N/A"}
+                  </span>
+                </div>`;
+              }).join("")}
+            </div>
+          </div>
+          <!-- Right: Expression + Regional TFs -->
+          <div>
+            <!-- Expression -->
+            <div style="font-size:.82em;font-weight:600;color:#333;margin-bottom:6px">
+              Tissue expression (TPM):
+            </div>
+            ${(data.tissues||[]).map((t,i)=>{
+              const v=g.expression?.[i]||0;
+              const maxV=Math.max(...(g.expression||[1]),1);
+              const w=Math.round(v/maxV*100);
+              return `<div style="display:flex;align-items:center;gap:6px;margin:2px 0">
+                <span style="font-size:.72em;color:#666;width:72px;flex-shrink:0">${t}</span>
+                <span style="width:${Math.max(w,2)}px;height:12px;border-radius:2px;
+                  background:${v>5?col:v>0?col+"88":"#e1e5e9"};display:inline-block"></span>
+                <span style="font-size:.7em;color:#888">${v.toFixed(2)}</span>
+              </div>`;
+            }).join("")}
+
+            <!-- Top regional TFs -->
+            <div style="margin-top:12px">
+              <div style="font-size:.82em;font-weight:600;color:#333;margin-bottom:6px">
+                Nearest TFs in region:
+              </div>
+              ${(g.regional_tfs||[]).slice(0,6).map(t=>`
+                <div style="display:flex;align-items:center;gap:6px;margin:3px 0;font-size:.78em">
+                  <span class="tf-badge" style="background:${TF_COLORS[t.family]||"#607d8b"};
+                    padding:1px 6px;font-size:.72em">${t.family}</span>
+                  <span style="font-family:monospace;color:#333">${t.gene_id}</span>
+                  <span style="color:${Math.abs(t.distance)<500000?"#b71c1c":"#888"}">
+                    ${t.distance>=0?"+":""}${(t.distance/1000).toFixed(0)}kb
+                  </span>
+                  ${t.correlation!==null?`<span style="color:${t.correlation>0.3?"#2e7d32":t.correlation<-0.3?"#b71c1c":"#888"}">
+                    r=${t.correlation.toFixed(2)}</span>`:""}
+                </div>`).join("")}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    wrap.appendChild(gCard);
+  });
+
+  overviewCard.scrollIntoView({behavior:"smooth"});
 }
 
 function renderAll(){
