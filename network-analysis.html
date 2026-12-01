@@ -419,11 +419,9 @@ function renderNetwork(edges, queryName, r){
     .style("font-size",d=>d.isQuery?"10px":"9px")
     .style("fill",d=>d.isQuery?"#fff":"#333")
     .text(d=>{
-      // Try to shorten STRING IDs to readable form
-      const id=d.id;
-      if(id.includes("SOYBN")) return id.replace("_SOYBN","").slice(-8);
-      if(id.length>10) return id.slice(-8);
-      return id;
+      if(d.isQuery) return "Query";
+      const id=d.id.replace("_SOYBN","").replace("GLYMA_","");
+      return id.length>8?id.slice(-8):id;
     });
 
   // Tooltip
@@ -472,12 +470,15 @@ function renderEnrichment(enrichment){
   });
 
   // RCTM = human reactome pathways — filter for plant-relevant only
+  // Plant-relevant categories only — RCTM excluded (human reactome, not relevant to plants)
+  const EXCLUDED_CATS = new Set(["RCTM","SMART"]);
   const catOrder=["Process","Function","Component","KEGG","Pfam","InterPro","Keyword","PMID","NetworkNeighborAL"];
   const ordered=[...catOrder,...Object.keys(cats).filter(c=>!catOrder.includes(c))];
 
   let html="";
   for(const cat of ordered){
     if(!cats[cat]) continue;
+    if(EXCLUDED_CATS.has(cat)) continue;
     const color=CAT_COLORS[cat]||"#607d8b";
     html+=`<div style="margin-bottom:16px">
       <div style="font-weight:700;color:${color};font-size:.88em;margin-bottom:8px;
