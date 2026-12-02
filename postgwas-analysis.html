@@ -57,10 +57,10 @@ td{padding:7px 12px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
 tr:hover td{background:#fafbfc}
 /* Box plots */
 .boxplot-row{display:flex;gap:16px;flex-wrap:wrap;margin-top:14px}
-.boxplot-panel{flex:1;min-width:200px;background:#f9fafb;
+.boxplot-panel{flex:1;min-width:260px;background:#fff;border:1px solid #e8ecf0;border-radius:8px;padding:8px;
   border:1px solid #e1e5e9;border-radius:8px;padding:14px}
 .boxplot-title{font-size:.88em;font-weight:700;color:#1a1a2e;margin-bottom:8px}
-canvas{width:100%!important}
+canvas{width:100%!important;image-rendering:-webkit-optimize-contrast;image-rendering:crisp-edges}
 /* Divergent */
 .div-card{background:#fff8e1;border:1px solid #ffd54f;border-radius:8px;
   padding:12px 16px;margin:6px 0}
@@ -446,16 +446,20 @@ function drawBoxPlot(canvas, vals, grp, trait, allVals){
   const yMax = dataMax + pad;
   const yRange = yMax - yMin;
 
-  // High-DPI canvas
-  const DPR = window.devicePixelRatio || 2;
-  const CW = Math.max(canvas.parentElement?.clientWidth||0, 200);
-  const CH = 260;
+  // High-DPI canvas — always use 2x for crisp display
+  const DPR = Math.max(window.devicePixelRatio || 1, 2);
+  const CW = Math.max(canvas.parentElement?.clientWidth||0,
+                      canvas.closest(".boxplot-panel")?.clientWidth||0, 240);
+  const CH = 280;
   canvas.style.width  = CW+"px";
   canvas.style.height = CH+"px";
-  canvas.width  = CW * DPR;
-  canvas.height = CH * DPR;
+  canvas.width  = Math.round(CW * DPR);
+  canvas.height = Math.round(CH * DPR);
   const ctx = canvas.getContext("2d");
   ctx.scale(DPR, DPR);
+  // Smooth rendering
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   const W=CW, H=CH;
   const mL=46, mR=16, mT=18, mB=28;
