@@ -359,6 +359,39 @@ function renderTraitTabs(r){
         if(!vals.length) return;
         drawBoxPlot(canvas, vals, grp, trait, allTraitVals);
       });
+      // Add download button for this trait
+      const dlId = `dl-${ti}`;
+      if(!$(dlId)){
+        const dlBtn = document.createElement("button");
+        dlBtn.id = dlId;
+        dlBtn.className = "btn btn-secondary";
+        dlBtn.style="margin-top:10px;font-size:.8em;padding:5px 12px";
+        dlBtn.textContent = "↓ Download PNG";
+        dlBtn.onclick = () => {
+          // Merge all canvases into one image
+          const canvases = ["hom_ref","het","hom_alt"]
+            .map(g => $(`bp-${ti}-${g}`)).filter(c=>c);
+          if(!canvases.length) return;
+          const totalW = canvases.reduce((s,c)=>s+c.width,0) + (canvases.length-1)*10;
+          const maxH = Math.max(...canvases.map(c=>c.height));
+          const merged = document.createElement("canvas");
+          merged.width=totalW+20; merged.height=maxH+50;
+          const mctx = merged.getContext("2d");
+          mctx.fillStyle="#fff"; mctx.fillRect(0,0,merged.width,merged.height);
+          mctx.fillStyle="#333"; mctx.font="13px sans-serif"; mctx.textAlign="center";
+          mctx.fillText(trait + " by Allele Group", merged.width/2, 25);
+          let x=10;
+          canvases.forEach(c=>{ mctx.drawImage(c,x,35); x+=c.width+10; });
+          const a=document.createElement("a");
+          a.href=merged.toDataURL("image/png");
+          a.download=trait+"_boxplot.png";
+          a.click();
+        };
+        // Find parent card and append button
+        const panel = document.getElementById(`bp-${ti}-hom_ref`)?.closest(".card") ||
+                      document.getElementById(`bp-${ti}-hom_alt`)?.closest(".card");
+        if(panel) panel.appendChild(dlBtn);
+      }
     }, 50);
   });
 }
@@ -386,25 +419,31 @@ function drawBoxPlot(canvas, vals, grp, trait, allVals){
   const yMax = dataMax + pad;
   const yRange = yMax - yMin;
 
-  // SVG dimensions
-  const W = canvas.clientWidth || 160;
-  const H = canvas.clientHeight || 200;
-  const cx = W/2, bw = W*0.45;
-  const py = v => H - ((v-yMin)/yRange)*H*0.85 - H*0.05;
+  // Canvas dimensions — set actual pixel size
+  const W = canvas.offsetWidth || 180;
+  const H = 220;
+  canvas.width  = W;
+  canvas.height = H;
+  const marginL=38, marginR=10, marginT=10, marginB=20;
+  const plotW = W - marginL - marginR;
+  const plotH = H - marginT - marginB;
+  const cx = marginL + plotW/2;
+  const bw = plotW * 0.5;
+  const py = v => marginT + plotH - ((v-yMin)/yRange)*plotH;
 
   // Draw on canvas directly
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0,0,W,H);
 
-  // Y-axis ticks
-  ctx.strokeStyle="#ddd"; ctx.lineWidth=0.5;
+  // Y-axis ticks and gridlines
+  ctx.strokeStyle="#e8ecf0"; ctx.lineWidth=0.5;
   const nTicks=5;
   for(let t=0;t<=nTicks;t++){
     const v=yMin+yRange*t/nTicks;
     const y=py(v);
-    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
-    ctx.fillStyle="#999"; ctx.font="9px sans-serif"; ctx.textAlign="left";
-    ctx.fillText(v.toFixed(1),2,y-2);
+    ctx.beginPath(); ctx.moveTo(marginL,y); ctx.lineTo(W-marginR,y); ctx.stroke();
+    ctx.fillStyle="#888"; ctx.font="10px sans-serif"; ctx.textAlign="right";
+    ctx.fillText(v.toFixed(1), marginL-4, y+3.5);
   }
 
   // Whiskers
