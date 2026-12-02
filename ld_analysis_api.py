@@ -301,8 +301,7 @@ def analyze():
                 # Add dummy SNP at threshold value (slightly above to ensure visibility)
                 dummy_val = str(round(float(cutline_val) + 0.01, 4))
                 with open(gwas_path, "a") as gf:
-                    gf.write(f"{chrom_label}	{first_pos}	{dummy_val}
-")
+                    gf.write(chrom_label + "\t" + str(first_pos) + "\t" + dummy_val + "\n")
             except Exception as e:
                 pass  # proceed without dummy
             svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline",cutline_val]
