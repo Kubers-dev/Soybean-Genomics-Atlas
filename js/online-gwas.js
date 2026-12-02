@@ -6,7 +6,7 @@
   "use strict";
 
   const API_BASE = "";
-  const RUNS_BASE = "/gwas_runs";
+  const RUNS_BASE = "/result";
   const GITHUB_R = "https://raw.githubusercontent.com/Kubers-dev/Soybean-Genomics-Atlas/main/GWAS_R_EDITOR.R";
 
   const $ = id => document.getElementById(id);
