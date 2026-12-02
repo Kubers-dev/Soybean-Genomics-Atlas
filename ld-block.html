@@ -157,6 +157,40 @@ table.ld-tbl tr:hover td{background:#f0f6ff}
         <small>Minor allele frequency filter for LD heatmap</small>
       </div>
     </div>
+    <!-- Significance threshold -->
+    <div class="grid2" style="margin-bottom:14px">
+      <div>
+        <label>GWAS cutline threshold</label>
+        <select id="pThreshold" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:7px;font-size:.88em">
+          <option value="bonferroni">Bonferroni (0.05 / n_SNPs) — recommended</option>
+          <option value="suggestive" selected>Suggestive (1×10⁻⁴, -log₁₀=4)</option>
+          <option value="genome_wide">Genome-wide (5×10⁻⁸, -log₁₀=7.3)</option>
+          <option value="custom">Custom -log₁₀(p) value</option>
+        </select>
+        <small style="color:#777;font-size:.78em">Red dashed line on GWAS overlay panel</small>
+      </div>
+      <div id="bonferroniGroup">
+        <label>Number of SNPs (for Bonferroni)</label>
+        <input type="number" id="nSnpsInput"
+          style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:7px;font-size:.88em"
+          value="35149" min="1000" placeholder="Total SNPs in dataset">
+        <small style="color:#777;font-size:.78em">
+          Bonferroni threshold = 0.05 / n_SNPs
+          (35,149 = SALK panel default)
+        </small>
+      </div>
+      <div id="customPGroup" style="display:none">
+        <label>Custom -log₁₀(p) value</label>
+        <input type="number" id="customP"
+          style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:7px;font-size:.88em"
+          value="5" min="1" max="15" step="0.1"
+          placeholder="-log₁₀(p) e.g. 5 = p<1×10⁻⁵">
+        <small style="color:#777;font-size:.78em">
+          5.0 = p&lt;1×10⁻⁵ · 6.0 = p&lt;1×10⁻⁶
+        </small>
+      </div>
+    </div>
+
     <div class="btn-row">
       <button class="btn btn-primary" id="runBtn" type="button">Run LD Analysis</button>
       <button class="btn btn-secondary" id="clearBtn" type="button">Clear</button>
@@ -337,6 +371,17 @@ function r2Label(r2){
 }
 
 // ── Run analysis ──────────────────────────────────────────
+// Show/hide threshold options
+document.getElementById("pThreshold").onchange=function(){
+  const v=this.value;
+  document.getElementById("bonferroniGroup").style.display=
+    v==="bonferroni"?"block":"none";
+  document.getElementById("customPGroup").style.display=
+    v==="custom"?"block":"none";
+};
+// Init visibility
+document.getElementById("bonferroniGroup").style.display="block";
+
 $("runBtn").onclick=async()=>{
   const hmpF=$("hmpFile").files[0];
   const lead=$("leadSnp").value.trim();
@@ -355,6 +400,11 @@ $("runBtn").onclick=async()=>{
 
   try{
     const form=new FormData();
+    const pThresh=document.getElementById("pThreshold").value;
+    const nSnps=document.getElementById("nSnpsInput").value||"35149";
+    const customP=document.getElementById("customP").value||"5";
+    form.append("p_threshold", pThresh==="custom"?customP:pThresh);
+    form.append("n_snps", nSnps);
     form.append("hmp_file",hmpF);
     form.append("lead_snp",lead);
     form.append("chrom",chrom);

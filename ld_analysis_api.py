@@ -12,12 +12,12 @@ from flask_cors import CORS
 app     = Flask(__name__)
 CORS(app)
 
-LDBLOCK  = Path("/mnt/g/soybean_atlas/LD_Block_Server/bin/LDBlockShow")
-SHOWSVG  = Path("/mnt/g/soybean_atlas/LD_Block_Server/bin/ShowLDSVG")
+LDBLOCK  = Path("/home/exouser/soybean_atlas/LD_Block_Server/bin/LDBlockShow")
+SHOWSVG  = Path("/home/exouser/soybean_atlas/LD_Block_Server/bin/ShowLDSVG")
 RSVG     = Path("/usr/bin/rsvg-convert")
 RUNS     = Path("/tmp/ld_runs")
-GWAS_DIR = Path("/mnt/g/soybean_atlas/WEBSITE/Soybean-Genomics-Atlas/gwas_runs")
-GFF_A6   = Path("/mnt/g/soybean_atlas/WEBSITE/Soybean-Genomics-Atlas/data/a6/glyma.Wm82.gnm6.ann1.PKSW.gene_models_main.gff3.gz")
+GWAS_DIR = Path("/home/exouser/soybean_atlas/Soybean-Genomics-Atlas/gwas_runs")
+GFF_A6   = Path("/home/exouser/soybean_atlas/Soybean-Genomics-Atlas/data/a6/glyma.Wm82.gnm6.ann1.PKSW.gene_models_main.gff3.gz")
 RUNS.mkdir(parents=True, exist_ok=True)
 
 @app.get("/health")
@@ -165,8 +165,10 @@ def analyze():
     lead_snp  = request.form.get("lead_snp","").strip()
     chrom     = request.form.get("chrom","").strip()
     window_kb = int(request.form.get("window_kb","500"))
-    r2_thresh = float(request.form.get("r2_threshold","0.3"))
-    maf       = request.form.get("maf","0.05")
+    r2_thresh   = float(request.form.get("r2_threshold","0.3"))
+    maf         = request.form.get("maf","0.05")
+    p_threshold = request.form.get("p_threshold","suggestive")  # bonferroni/suggestive/custom
+    n_snps_form = request.form.get("n_snps","35149")  # for Bonferroni calc
 
     if not hmp_file: return jsonify({"error":"HapMap file required"}),400
     if not lead_snp: return jsonify({"error":"Lead SNP ID required"}),400
@@ -257,12 +259,30 @@ def analyze():
         if gff_out:                cmd+=["-InGFF",str(gff_path)]
         subprocess.run(cmd,capture_output=True,text=True,timeout=120)
 
-        # ShowLDSVG with GWAS cutline at suggestive threshold
+        # Calculate -log10(p) cutline for significance threshold
+        try:
+            n_snps = int(n_snps_form)
+        except:
+            n_snps = 35149
+        if p_threshold == "bonferroni":
+            bonf_p = 0.05 / n_snps
+            cutline_val = str(round(-math.log10(bonf_p), 2))
+        elif p_threshold == "suggestive":
+            cutline_val = "4"   # 1e-4
+        elif p_threshold == "genome_wide":
+            cutline_val = "7.3" # 5e-8
+        else:
+            # custom value — user passed -log10(p) directly
+            try:
+                cutline_val = str(round(float(p_threshold), 2))
+            except:
+                cutline_val = "4"
+        # ShowLDSVG with GWAS cutline at chosen threshold
         final_svg=run_dir/"ldblock_rendered.svg"
         svg_cmd=[str(SHOWSVG),"-InPreFix",prefix,
                  "-OutPut",str(final_svg),"-ShowNum"]
         if gwas_path and gwas_n>0:
-            svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline","5"]
+            svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline",cutline_val]
         if gff_out: svg_cmd+=["-InGFF",str(gff_path)]
         subprocess.run(svg_cmd,capture_output=True,text=True,timeout=60)
 
