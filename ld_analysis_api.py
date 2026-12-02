@@ -287,21 +287,8 @@ def analyze():
         svg_cmd=[str(SHOWSVG),"-InPreFix",prefix,
                  "-OutPut",str(final_svg),"-ShowNum"]
         if gwas_path and gwas_n>0:
-            # Auto-adjust: if cutline > max data point, scale down so line is visible
-            try:
-                max_logp = 0.0
-                with open(gwas_path) as gf:
-                    for gl in gf:
-                        parts = gl.strip().split()
-                        if len(parts) >= 3:
-                            try: max_logp = max(max_logp, float(parts[2]))
-                            except: pass
-                cutline_float = float(cutline_val)
-                # If threshold above data, show line at 95% of data max
-                visible_cutline = cutline_val if cutline_float <= max_logp * 1.05                                   else str(round(max_logp * 0.95, 2)) if max_logp > 0                                   else cutline_val
-            except:
-                visible_cutline = cutline_val
-            svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline",visible_cutline]
+            # Always show the cutline at the chosen threshold
+            svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline",cutline_val]
         if gff_out: svg_cmd+=["-InGFF",str(gff_path)]
         subprocess.run(svg_cmd,capture_output=True,text=True,timeout=60)
 
