@@ -289,8 +289,22 @@ def analyze():
         svg_cmd=[str(SHOWSVG),"-InPreFix",prefix,
                  "-OutPut",str(final_svg),"-ShowNum"]
         if gwas_path and gwas_n>0:
-            # Pass exact threshold to ShowLDSVG
-            # Y-axis will auto-extend to show the cutline
+            # ShowLDSVG ignores -Cutline if value > data max
+            # Fix: add a dummy SNP at threshold value to force Y-axis extension
+            # then set cutline exactly at that value
+            try:
+                # Read existing gwas data
+                gwas_lines = open(gwas_path).readlines()
+                # Get first position for dummy SNP placement
+                first_pos = gwas_lines[0].split()[1] if gwas_lines else "1000000"
+                chrom_label = gwas_lines[0].split()[0] if gwas_lines else vcf_chrom
+                # Add dummy SNP at threshold value (slightly above to ensure visibility)
+                dummy_val = str(round(float(cutline_val) + 0.01, 4))
+                with open(gwas_path, "a") as gf:
+                    gf.write(f"{chrom_label}	{first_pos}	{dummy_val}
+")
+            except Exception as e:
+                pass  # proceed without dummy
             svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline",cutline_val]
         if gff_out: svg_cmd+=["-InGFF",str(gff_path)]
         subprocess.run(svg_cmd,capture_output=True,text=True,timeout=60)
