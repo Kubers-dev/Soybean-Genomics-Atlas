@@ -365,72 +365,79 @@ function renderTraitTabs(r){
 
 function drawBoxPlot(canvas, vals, grp, trait, allVals){
   if(!allVals || !allVals.length) allVals = vals;
-  const ctx = canvas.getContext("2d");
   const n = vals.length;
+  if(!n) return;
   const sorted = [...vals].sort((a,b)=>a-b);
-  const min = sorted[0], max = sorted[n-1];
   const q1  = sorted[Math.floor(n*0.25)];
   const med = sorted[Math.floor(n*0.50)];
   const q3  = sorted[Math.floor(n*0.75)];
   const mean = vals.reduce((a,b)=>a+b,0)/n;
   const iqr = q3-q1;
-  const lo  = Math.max(min, q1-1.5*iqr);
-  const hi  = Math.min(max, q3+1.5*iqr);
+  const lo  = Math.max(sorted[0], q1-1.5*iqr);
+  const hi  = Math.min(sorted[n-1], q3+1.5*iqr);
   const outliers = vals.filter(v=>v<lo||v>hi);
   const col = GRP_COLOR[grp];
 
-  if(_charts[canvas.id]) _charts[canvas.id].destroy();
-
-  // Y-axis range from all groups (passed in)
+  // Y-axis range
   const dataMin = Math.min(...allVals);
   const dataMax = Math.max(...allVals);
-  const pad = (dataMax - dataMin) * 0.1 || 1;
-  const yMin = Math.floor((dataMin - pad) * 10) / 10;
-  const yMax = Math.ceil((dataMax + pad) * 10) / 10;
+  const pad = (dataMax-dataMin)*0.12 || 1;
+  const yMin = dataMin - pad;
+  const yMax = dataMax + pad;
+  const yRange = yMax - yMin;
 
-  _charts[canvas.id] = new Chart(ctx, {
-    type:"scatter",
-    data:{
-      datasets:[
-        // Box (IQR)
-        {data:[{x:0.5,y:q1},{x:0.5,y:q3}],
-         type:"bar",barThickness:60,
-         backgroundColor:col+"33",borderColor:col,borderWidth:1.5,
-         label:"IQR"},
-        // Whiskers
-        {data:[{x:0.5,y:lo},{x:0.5,y:q1}],
-         type:"line",borderColor:col,borderWidth:1.5,
-         pointRadius:0,label:""},
-        {data:[{x:0.5,y:q3},{x:0.5,y:hi}],
-         type:"line",borderColor:col,borderWidth:1.5,
-         pointRadius:0,label:""},
-        // Median
-        {data:[{x:0.4,y:med},{x:0.6,y:med}],
-         type:"line",borderColor:col,borderWidth:3,
-         pointRadius:0,label:"Median"},
-        // Mean diamond
-        {data:[{x:0.5,y:mean}],
-         type:"scatter",pointStyle:"triangle",
-         backgroundColor:"#fff",borderColor:col,
-         borderWidth:2,pointRadius:7,label:"Mean"},
-        // Outliers
-        {data:outliers.map(v=>({x:0.5,y:v})),
-         type:"scatter",backgroundColor:col+"88",
-         borderColor:col,pointRadius:4,label:""},
-      ]
-    },
-    options:{
-      plugins:{legend:{display:false},
-        tooltip:{callbacks:{label:ctx2=>`${ctx2.dataset.label||""}: ${ctx2.parsed.y?.toFixed(3)||""}`}}},
-      scales:{
-        x:{display:false,min:0,max:1},
-        y:{title:{display:true,text:trait,font:{size:11}},
-           grid:{color:"#f0f2f5"},
-           min: yMin, max: yMax}
-      },
-      animation:{duration:300},
-      responsive:true, maintainAspectRatio:false
-    }
+  // SVG dimensions
+  const W = canvas.clientWidth || 160;
+  const H = canvas.clientHeight || 200;
+  const cx = W/2, bw = W*0.45;
+  const py = v => H - ((v-yMin)/yRange)*H*0.85 - H*0.05;
+
+  // Draw on canvas directly
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0,0,W,H);
+
+  // Y-axis ticks
+  ctx.strokeStyle="#ddd"; ctx.lineWidth=0.5;
+  const nTicks=5;
+  for(let t=0;t<=nTicks;t++){
+    const v=yMin+yRange*t/nTicks;
+    const y=py(v);
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    ctx.fillStyle="#999"; ctx.font="9px sans-serif"; ctx.textAlign="left";
+    ctx.fillText(v.toFixed(1),2,y-2);
+  }
+
+  // Whiskers
+  ctx.strokeStyle=col; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(cx,py(lo)); ctx.lineTo(cx,py(q1)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,py(q3)); ctx.lineTo(cx,py(hi)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx-bw*0.3,py(lo)); ctx.lineTo(cx+bw*0.3,py(lo)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx-bw*0.3,py(hi)); ctx.lineTo(cx+bw*0.3,py(hi)); ctx.stroke();
+
+  // IQR box
+  ctx.fillStyle=col+"44";
+  ctx.fillRect(cx-bw/2, py(q3), bw, py(q1)-py(q3));
+  ctx.strokeRect(cx-bw/2, py(q3), bw, py(q1)-py(q3));
+
+  // Median line
+  ctx.strokeStyle=col; ctx.lineWidth=2.5;
+  ctx.beginPath(); ctx.moveTo(cx-bw/2,py(med)); ctx.lineTo(cx+bw/2,py(med)); ctx.stroke();
+
+  // Mean diamond
+  ctx.fillStyle=col; ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.moveTo(cx, py(mean)-5);
+  ctx.lineTo(cx+6, py(mean));
+  ctx.lineTo(cx, py(mean)+5);
+  ctx.lineTo(cx-6, py(mean));
+  ctx.closePath(); ctx.fill();
+
+  // Outliers
+  ctx.fillStyle=col+"aa";
+  outliers.forEach(v=>{
+    ctx.beginPath();
+    ctx.arc(cx+(Math.random()-0.5)*bw*0.4, py(v), 2.5, 0, Math.PI*2);
+    ctx.fill();
   });
 }
 
