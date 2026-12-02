@@ -349,18 +349,22 @@ function renderTraitTabs(r){
 
     // Draw charts after DOM settles
     setTimeout(() => {
+      // Collect all values across groups for shared Y-axis
+      const allTraitVals = ["hom_ref","het","hom_alt"]
+        .flatMap(g => (r.boxplotData[trait][g]||[]).filter(v=>v!=null&&!isNaN(v)));
       ["hom_ref","het","hom_alt"].forEach(grp => {
         const canvas = $(`bp-${ti}-${grp}`);
         if(!canvas) return;
         const vals = (r.boxplotData[trait][grp] || []).filter(v=>v!=null);
         if(!vals.length) return;
-        drawBoxPlot(canvas, vals, grp, trait);
+        drawBoxPlot(canvas, vals, grp, trait, allTraitVals);
       });
     }, 50);
   });
 }
 
-function drawBoxPlot(canvas, vals, grp, trait){
+function drawBoxPlot(canvas, vals, grp, trait, allVals){
+  if(!allVals || !allVals.length) allVals = vals;
   const ctx = canvas.getContext("2d");
   const n = vals.length;
   const sorted = [...vals].sort((a,b)=>a-b);
@@ -377,10 +381,9 @@ function drawBoxPlot(canvas, vals, grp, trait){
 
   if(_charts[canvas.id]) _charts[canvas.id].destroy();
 
-  // Calculate Y-axis range from all groups for this trait
-  const allVals = Object.values(groups).flatMap(v=>v||[]).filter(v=>v!=null&&!isNaN(v));
-  const dataMin = allVals.length ? Math.min(...allVals) : 0;
-  const dataMax = allVals.length ? Math.max(...allVals) : 1;
+  // Y-axis range from all groups (passed in)
+  const dataMin = Math.min(...allVals);
+  const dataMax = Math.max(...allVals);
   const pad = (dataMax - dataMin) * 0.1 || 1;
   const yMin = Math.floor((dataMin - pad) * 10) / 10;
   const yMax = Math.ceil((dataMax + pad) * 10) / 10;
