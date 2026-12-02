@@ -224,7 +224,27 @@ canvas{width:100%!important}
 
 </div><!-- /wrap -->
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js">
+function downloadBoxPlot(ti, trait){
+  const groups = ["hom_ref","het","hom_alt"];
+  const canvases = groups.map(g=>document.getElementById("bp-"+ti+"-"+g)).filter(c=>c&&c.width>10);
+  if(!canvases.length) return;
+  const pad=10, titleH=30;
+  const totalW = canvases.reduce((s,c)=>s+c.width,0) + (canvases.length+1)*pad;
+  const maxH = Math.max(...canvases.map(c=>c.height));
+  const merged = document.createElement("canvas");
+  merged.width=totalW; merged.height=maxH+titleH+pad;
+  const ctx = merged.getContext("2d");
+  ctx.fillStyle="#fff"; ctx.fillRect(0,0,merged.width,merged.height);
+  ctx.fillStyle="#333"; ctx.font="bold 13px Arial"; ctx.textAlign="center";
+  ctx.fillText(trait+" — Phenotype by Allele Group", totalW/2, titleH-5);
+  let x=pad;
+  canvases.forEach(c=>{ ctx.drawImage(c,x,titleH); x+=c.width+pad; });
+  const a=document.createElement("a");
+  a.href=merged.toDataURL("image/png");
+  a.download=trait+"_boxplot.png"; a.click();
+}
+</script>
 <script>
 const API = "/api/postgwas";
 const $ = id => document.getElementById(id);
@@ -420,7 +440,7 @@ function drawBoxPlot(canvas, vals, grp, trait, allVals){
   const yRange = yMax - yMin;
 
   // Canvas dimensions — set actual pixel size
-  const W = canvas.offsetWidth || 180;
+  const W = Math.max(canvas.offsetWidth, canvas.parentElement?.offsetWidth||0, 220) || 220;
   const H = 220;
   canvas.width  = W;
   canvas.height = H;
