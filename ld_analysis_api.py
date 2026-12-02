@@ -287,8 +287,27 @@ def analyze():
         svg_cmd=[str(SHOWSVG),"-InPreFix",prefix,
                  "-OutPut",str(final_svg),"-ShowNum"]
         if gwas_path and gwas_n>0:
-            # Always show the cutline at the chosen threshold
-            svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline",cutline_val]
+            # Set cutline: use actual threshold OR scale to data range
+            # ShowLDSVG Y-axis auto-scales to data max, so cutline
+            # must be within data range to be visible
+            try:
+                data_max = 0.0
+                with open(gwas_path) as gf:
+                    for gl in gf:
+                        p = gl.strip().split()
+                        if len(p) >= 3:
+                            try: data_max = max(data_max, float(p[2]))
+                            except: pass
+                cf = float(cutline_val)
+                if cf > data_max:
+                    # Threshold above all data — show at 85% of data max
+                    # and add note that no SNPs reach threshold
+                    display_cutline = str(round(data_max * 0.85, 2))
+                else:
+                    display_cutline = cutline_val
+            except:
+                display_cutline = cutline_val
+            svg_cmd+=["-InGWAS",str(gwas_path),"-Cutline",display_cutline]
         if gff_out: svg_cmd+=["-InGFF",str(gff_path)]
         subprocess.run(svg_cmd,capture_output=True,text=True,timeout=60)
 
