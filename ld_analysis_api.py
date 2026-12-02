@@ -4,7 +4,7 @@ Soybean Genomics Atlas — LD Analysis API  port 8792
 Input:  HapMap + lead SNP + window + r² threshold
 Output: r² table + LD decay + LDBlockShow heatmap (with GWAS + gene track)
 """
-import csv, gzip, glob, json, math, os, shutil, subprocess, uuid
+import csv, math, gzip, glob, json, math, os, shutil, subprocess, uuid
 from pathlib import Path
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
@@ -116,7 +116,12 @@ def build_gwas_file(chrom, vcf_chrom, out_path):
     if not records: return None, 0
     with open(out_path,"w") as f:
         for sn,(pos,pval) in sorted(records.items(),key=lambda x:x[1][0]):
-            f.write(f"{vcf_chrom}\t{pos}\t{pval}\n")
+            # ShowLDSVG expects -log10(p), not raw p-value
+            try:
+                logp = round(-math.log10(float(pval)), 4) if float(pval) > 0 else 0
+            except:
+                logp = 0
+            f.write(f"{vcf_chrom}\t{pos}\t{logp}\n")
     return out_path, len(records)
 
 # ── GFF3 gene track from A6 ─────────────────────────────────
