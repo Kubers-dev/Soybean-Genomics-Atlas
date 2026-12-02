@@ -421,83 +421,110 @@ function drawBoxPlot(canvas, vals, grp, trait, allVals){
   const n = vals.length;
   if(!n) return;
   const sorted = [...vals].sort((a,b)=>a-b);
-  const q1  = sorted[Math.floor(n*0.25)];
-  const med = sorted[Math.floor(n*0.50)];
-  const q3  = sorted[Math.floor(n*0.75)];
+  const q1   = sorted[Math.floor(n*0.25)];
+  const med  = sorted[Math.floor(n*0.50)];
+  const q3   = sorted[Math.floor(n*0.75)];
   const mean = vals.reduce((a,b)=>a+b,0)/n;
-  const iqr = q3-q1;
-  const lo  = Math.max(sorted[0], q1-1.5*iqr);
-  const hi  = Math.min(sorted[n-1], q3+1.5*iqr);
+  const iqr  = q3-q1;
+  const lo   = Math.max(sorted[0], q1-1.5*iqr);
+  const hi   = Math.min(sorted[n-1], q3+1.5*iqr);
   const outliers = vals.filter(v=>v<lo||v>hi);
-  const col = GRP_COLOR[grp];
 
-  // Y-axis range
+  // Publication colors
+  const COLS = {
+    hom_ref: {fill:"#2166ac", box:"#2166ac22", med:"#2166ac", out:"#2166ac88"},
+    het:     {fill:"#4dac26", box:"#4dac2622", med:"#4dac26", out:"#4dac2688"},
+    hom_alt: {fill:"#d6604d", box:"#d6604d22", med:"#d6604d", out:"#d6604d88"},
+  };
+  const c = COLS[grp] || COLS.hom_ref;
+
+  // Y-axis range (shared)
   const dataMin = Math.min(...allVals);
   const dataMax = Math.max(...allVals);
-  const pad = (dataMax-dataMin)*0.12 || 1;
+  const pad = (dataMax-dataMin)*0.15 || 1;
   const yMin = dataMin - pad;
   const yMax = dataMax + pad;
   const yRange = yMax - yMin;
 
-  // Canvas dimensions — set actual pixel size
-  const W = Math.max(canvas.offsetWidth, canvas.parentElement?.offsetWidth||0, 220) || 220;
-  const H = 220;
-  canvas.width  = W;
-  canvas.height = H;
-  const marginL=38, marginR=10, marginT=10, marginB=20;
-  const plotW = W - marginL - marginR;
-  const plotH = H - marginT - marginB;
-  const cx = marginL + plotW/2;
-  const bw = plotW * 0.5;
-  const py = v => marginT + plotH - ((v-yMin)/yRange)*plotH;
-
-  // Draw on canvas directly
+  // High-DPI canvas
+  const DPR = window.devicePixelRatio || 2;
+  const CW = Math.max(canvas.parentElement?.clientWidth||0, 200);
+  const CH = 260;
+  canvas.style.width  = CW+"px";
+  canvas.style.height = CH+"px";
+  canvas.width  = CW * DPR;
+  canvas.height = CH * DPR;
   const ctx = canvas.getContext("2d");
-  ctx.clearRect(0,0,W,H);
+  ctx.scale(DPR, DPR);
 
-  // Y-axis ticks and gridlines
-  ctx.strokeStyle="#e8ecf0"; ctx.lineWidth=0.5;
-  const nTicks=5;
-  for(let t=0;t<=nTicks;t++){
-    const v=yMin+yRange*t/nTicks;
+  const W=CW, H=CH;
+  const mL=46, mR=16, mT=18, mB=28;
+  const pW=W-mL-mR, pH=H-mT-mB;
+  const cx=mL+pW/2, bw=pW*0.42;
+  const py=v=> mT+pH - ((v-yMin)/yRange)*pH;
+
+  // White background
+  ctx.fillStyle="#fff";
+  ctx.fillRect(0,0,W,H);
+
+  // Light horizontal gridlines
+  ctx.strokeStyle="#ececec"; ctx.lineWidth=0.8;
+  const nT=6;
+  for(let t=0;t<=nT;t++){
+    const v=yMin+yRange*t/nT;
     const y=py(v);
-    ctx.beginPath(); ctx.moveTo(marginL,y); ctx.lineTo(W-marginR,y); ctx.stroke();
-    ctx.fillStyle="#888"; ctx.font="10px sans-serif"; ctx.textAlign="right";
-    ctx.fillText(v.toFixed(1), marginL-4, y+3.5);
+    ctx.beginPath(); ctx.moveTo(mL,y); ctx.lineTo(W-mR,y); ctx.stroke();
+    ctx.fillStyle="#555"; ctx.font="11px 'Arial',sans-serif"; ctx.textAlign="right";
+    ctx.fillText(v.toFixed(1), mL-5, y+4);
   }
 
-  // Whiskers
-  ctx.strokeStyle=col; ctx.lineWidth=1.5;
+  // Axis lines
+  ctx.strokeStyle="#999"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(mL,mT); ctx.lineTo(mL,H-mB); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mL,H-mB); ctx.lineTo(W-mR,H-mB); ctx.stroke();
+
+  // Individual data points (jittered) — small, semi-transparent
+  ctx.fillStyle = c.out;
+  const seed = grp.charCodeAt(0);
+  vals.forEach((v,i)=>{
+    const jitter = (((i*seed*7+13)%17)-8)/8 * bw*0.38;
+    ctx.beginPath();
+    ctx.arc(cx+jitter, py(v), 2, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Whisker lines
+  ctx.strokeStyle=c.fill; ctx.lineWidth=1.5;
   ctx.beginPath(); ctx.moveTo(cx,py(lo)); ctx.lineTo(cx,py(q1)); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(cx,py(q3)); ctx.lineTo(cx,py(hi)); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx-bw*0.3,py(lo)); ctx.lineTo(cx+bw*0.3,py(lo)); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx-bw*0.3,py(hi)); ctx.lineTo(cx+bw*0.3,py(hi)); ctx.stroke();
+  // Whisker caps
+  ctx.beginPath(); ctx.moveTo(cx-bw*0.25,py(lo)); ctx.lineTo(cx+bw*0.25,py(lo)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx-bw*0.25,py(hi)); ctx.lineTo(cx+bw*0.25,py(hi)); ctx.stroke();
 
   // IQR box
-  ctx.fillStyle=col+"44";
+  ctx.fillStyle=c.box;
+  ctx.strokeStyle=c.fill; ctx.lineWidth=1.8;
   ctx.fillRect(cx-bw/2, py(q3), bw, py(q1)-py(q3));
   ctx.strokeRect(cx-bw/2, py(q3), bw, py(q1)-py(q3));
 
-  // Median line
-  ctx.strokeStyle=col; ctx.lineWidth=2.5;
+  // Median line — thick
+  ctx.strokeStyle=c.fill; ctx.lineWidth=3;
   ctx.beginPath(); ctx.moveTo(cx-bw/2,py(med)); ctx.lineTo(cx+bw/2,py(med)); ctx.stroke();
 
-  // Mean diamond
-  ctx.fillStyle=col; ctx.lineWidth=1;
+  // Mean diamond (filled)
+  ctx.fillStyle=c.fill;
+  const dm=5;
   ctx.beginPath();
-  ctx.moveTo(cx, py(mean)-5);
-  ctx.lineTo(cx+6, py(mean));
-  ctx.lineTo(cx, py(mean)+5);
-  ctx.lineTo(cx-6, py(mean));
+  ctx.moveTo(cx, py(mean)-dm);
+  ctx.lineTo(cx+dm, py(mean));
+  ctx.lineTo(cx, py(mean)+dm);
+  ctx.lineTo(cx-dm, py(mean));
   ctx.closePath(); ctx.fill();
 
-  // Outliers
-  ctx.fillStyle=col+"aa";
-  outliers.forEach(v=>{
-    ctx.beginPath();
-    ctx.arc(cx+(Math.random()-0.5)*bw*0.4, py(v), 2.5, 0, Math.PI*2);
-    ctx.fill();
-  });
+  // Stats annotation
+  ctx.fillStyle="#333"; ctx.font="10px Arial"; ctx.textAlign="center";
+  ctx.fillText("n="+n, cx, H-mB+16);
+  ctx.fillText("median="+med.toFixed(2), cx, mT-5);
 }
 
 function renderStatsTable(r, trait){
