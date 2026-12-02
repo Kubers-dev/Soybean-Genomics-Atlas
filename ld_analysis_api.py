@@ -82,7 +82,7 @@ def hmp_to_vcf(hmp_path, chrom, start, end, out_vcf):
     return samples, variants, vcf_chrom
 
 # ── GWAS p-value file from latest run ───────────────────────
-def build_gwas_file(chrom, vcf_chrom, out_path):
+def build_gwas_file(chrom, vcf_chrom, out_path, start=0, end=999999999):
     runs=sorted([d for d in GWAS_DIR.iterdir() if d.is_dir()],
                 key=lambda p:p.stat().st_mtime, reverse=True)
     records={}
@@ -108,6 +108,8 @@ def build_gwas_file(chrom, vcf_chrom, out_path):
                     except: continue
                     chr_num=chrom.upper().split("GM")[-1].lstrip("0")
                     if f"GM{chr_num}" not in c.upper() and f"GM0{chr_num}" not in c.upper(): continue
+                    # Filter by genomic window
+                    if p < start or p > end: continue
                     sn=row[snp_i].strip().strip('"')
                     if sn not in records or v<records[sn][1]:
                         records[sn]=(p,v)
@@ -247,7 +249,7 @@ def analyze():
 
         # GWAS p-value file from latest run
         gwas_path=run_dir/"gwas.txt"
-        gwas_out,gwas_n=build_gwas_file(chrom,vcf_chrom,gwas_path)
+        gwas_out,gwas_n=build_gwas_file(chrom,vcf_chrom,gwas_path,start,end)
         if gwas_n==0: gwas_path=None
 
         # GFF3 gene track
